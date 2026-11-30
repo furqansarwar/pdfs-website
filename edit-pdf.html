@@ -116,22 +116,29 @@ async function renderPage(n){
 function paintApplied(overlay,n){
  edits.filter(e=>e.page===n).forEach(e=>{
   e.rects.forEach(r=>{const m=document.createElement("div");m.className="mask";Object.assign(m.style,{left:r.x+"px",top:r.y+"px",width:r.w+"px",height:r.h+"px"});overlay.appendChild(m)});
-  const t=document.createElement("div");t.className="replacement-preview";t.textContent=e.replacement;Object.assign(t.style,{left:e.rects[0].x+"px",top:(e.rects[0].y+e.rects[0].h*.12)+"px",fontSize:e.fontPx+"px"});overlay.appendChild(t);
+  const t=document.createElement("div");t.className="replacement-preview";t.textContent=e.replacement;Object.assign(t.style,{left:e.rects[0].x+"px",top:(e.rects[0].y+e.rects[0].h*.08)+"px",fontSize:e.fontPx+"px",fontFamily:e.fontFamily||"Arial, sans-serif",fontWeight:e.fontWeight||"400",fontStyle:e.fontStyle||"normal",lineHeight:"1",maxWidth:Math.max(20,e.selectedWidth||e.rects[0].w)+"px"});overlay.appendChild(t);
  });
 }
+function closestTextLayer(node){const el=node?.nodeType===1?node:node?.parentElement;return el?.closest?.(".textLayer")||null;}
+function closestTextSpan(node,layer){let el=node?.nodeType===1?node:node?.parentElement;while(el&&el!==layer){if(el.tagName==="SPAN")return el;el=el.parentElement;}return null;}
 document.addEventListener("selectionchange",()=>{
- const sel=window.getSelection();if(!sel||sel.isCollapsed||!sel.toString().trim())return;
- const anchor=sel.anchorNode?.parentElement?.closest(".textLayer"),focus=sel.focusNode?.parentElement?.closest(".textLayer");if(!anchor||anchor!==focus)return;
+ const sel=window.getSelection();if(!sel||sel.isCollapsed||!sel.toString().length)return;
+ const anchor=closestTextLayer(sel.anchorNode),focus=closestTextLayer(sel.focusNode);
+ if(!anchor||anchor!==focus||!anchor.isConnected)return;
  const wrap=anchor.parentElement,box=wrap.getBoundingClientRect(),range=sel.getRangeAt(0);
- const rects=Array.from(range.getClientRects()).filter(r=>r.width>1&&r.height>1).map(r=>({x:r.left-box.left,y:r.top-box.top,w:r.width,h:r.height}));
+ const rects=Array.from(range.getClientRects()).filter(r=>r.width>.5&&r.height>1&&r.right>box.left&&r.left<box.right)
+  .map(r=>({x:Math.max(0,r.left-box.left),y:Math.max(0,r.top-box.top),w:Math.min(box.width,r.right-box.left)-Math.max(0,r.left-box.left),h:r.height}));
  if(!rects.length)return;
- const span=(sel.anchorNode.nodeType===1?sel.anchorNode:sel.anchorNode.parentElement).closest("span");
- pending={page:pageNo,rects,scale,pageHeight:pageViewport.height/scale,fontPx:Math.max(8,rects[0].h*.72),text:sel.toString()};
+ const span=closestTextSpan(sel.anchorNode,anchor)||closestTextSpan(sel.focusNode,anchor),css=span?getComputedStyle(span):null;
+ pending={page:pageNo,rects,scale,pageHeight:pageViewport.height/scale,text:sel.toString(),
+  fontPx:Math.max(6,Math.min(96,css&&Number.isFinite(parseFloat(css.fontSize))?parseFloat(css.fontSize):rects[0].h*.78)),
+  fontFamily:css?.fontFamily||"Arial, sans-serif",fontWeight:css?.fontWeight||"400",fontStyle:css?.fontStyle||"normal",
+  selectedWidth:Math.max(...rects.map(r=>r.w))};
  $("selectedText").textContent=pending.text;$("applyBtn").disabled=!$("replacement").value.trim();
 });
 function applyReplacement(){
  if(!pending)return;const replacement=$("replacement").value;if(!replacement.trim())return;
- edits.push({...pending,replacement,fontPx:Math.max(8,pending.fontPx)});
+ edits.push({...pending,rects:pending.rects.map(r=>({...r})),replacement,fontPx:Math.max(6,pending.fontPx)});
  pending=null;$("replacement").value="";$("selectedText").textContent="Replacement added. Select more text or download.";
  $("applyBtn").disabled=true;window.getSelection()?.removeAllRanges();$("saveBtn").disabled=false;$("undoTool").disabled=false;
  const overlay=document.querySelector(".edit-overlay");if(overlay)paintApplied(overlay,pageNo);
@@ -142,16 +149,23 @@ async function savePdf(){
  const btn=$("saveBtn");btn.disabled=true;setStatus("Applying edits and preparing your PDF…");
  try{
   const bytes=new Uint8Array(await file.arrayBuffer());const doc=await PDFLib.PDFDocument.load(bytes);
-  const font=await doc.embedFont(PDFLib.StandardFonts.Helvetica);
+  const fontCache={};
+  async function matchingFont(edit){
+   const family=(edit.fontFamily||"").toLowerCase(),bold=/bold|[6-9]00/.test(String(edit.fontWeight||"")),italic=/italic|oblique/.test(String(edit.fontStyle||""));
+   let face;
+   if(/courier|mono/.test(family))face=bold?(italic?PDFLib.StandardFonts.CourierBoldOblique:PDFLib.StandardFonts.CourierBold):(italic?PDFLib.StandardFonts.CourierOblique:PDFLib.StandardFonts.Courier);
+   else if(/times|serif|georgia|cambria/.test(family))face=bold?(italic?PDFLib.StandardFonts.TimesRomanBoldItalic:PDFLib.StandardFonts.TimesRomanBold):(italic?PDFLib.StandardFonts.TimesRomanItalic:PDFLib.StandardFonts.TimesRoman);
+   else face=bold?(italic?PDFLib.StandardFonts.HelveticaBoldOblique:PDFLib.StandardFonts.HelveticaBold):(italic?PDFLib.StandardFonts.HelveticaOblique:PDFLib.StandardFonts.Helvetica);
+   if(!fontCache[face])fontCache[face]=await doc.embedFont(face);return fontCache[face];
+  }
   for(const edit of edits){
    const p=doc.getPage(edit.page-1),h=p.getHeight();
-   for(const r of edit.rects){
-    const x=r.x/edit.scale,y=h-(r.y+r.h)/edit.scale,w=r.w/edit.scale,hh=r.h/edit.scale;
-    p.drawRectangle({x:x-.5,y:y-.5,width:w+1,height:hh+1,color:PDFLib.rgb(1,1,1),borderWidth:0});
-   }
-   const first=edit.rects[0],size=Math.max(6,edit.fontPx/edit.scale);
-   const x=first.x/edit.scale,y=h-(first.y+first.h*.83)/edit.scale;
-   p.drawText(edit.replacement,{x,y,size,font,color:PDFLib.rgb(0.08,0.08,0.08),maxWidth:Math.max(30,(p.getWidth()-x-8))});
+   for(const r of edit.rects){const x=r.x/edit.scale,y=h-(r.y+r.h)/edit.scale,w=r.w/edit.scale,hh=r.h/edit.scale;p.drawRectangle({x:x-.35,y:y-.25,width:w+.7,height:hh+.5,color:PDFLib.rgb(1,1,1),borderWidth:0});}
+   const first=edit.rects[0],font=await matchingFont(edit),boxWidth=Math.max(1,(edit.selectedWidth||first.w)/edit.scale),boxHeight=Math.max(1,first.h/edit.scale);
+   let size=Math.max(4,Math.min(72,edit.fontPx/edit.scale));const measured=font.widthOfTextAtSize(edit.replacement,size);
+   if(measured>boxWidth&&measured>0)size=Math.max(4,size*(boxWidth/measured));size=Math.min(size,boxHeight*1.08);
+   const x=first.x/edit.scale,y=h-(first.y+first.h*.84)/edit.scale;
+   p.drawText(edit.replacement,{x,y,size,font,color:PDFLib.rgb(.08,.08,.08),maxWidth:boxWidth});
   }
 
   for(const a of annotations){
