@@ -317,7 +317,7 @@ $("undoTool").addEventListener("click",()=>{
  const last=history.pop();
  if(last.kind==="annotation")annotations.pop();else edits.pop();
  pending=null;$("selectedText").textContent="Nothing selected yet";$("replacement").value="";$("applyBtn").disabled=true;
- renderPage(pageNo);$("saveBtn").disabled=!history.length;$("undoTool").disabled=!history.length;setStatus("Last change undone.");$("toolPanelStatus").textContent="Last change undone.";
+ renderPage(pageNo);$("saveBtn").disabled=!(documentChanged||edits.length||annotations.length);$("undoTool").disabled=!history.length;setStatus("Last change undone.");$("toolPanelStatus").textContent="Last change undone.";
 });
 $("zoomInTool").onclick=()=>{if(!pdf){showUtilityPanel("Zoom in","Increase PDF magnification.","Open a PDF before zooming.");setStatus("Open a PDF before zooming.");return;}scale=Math.min(2.5,scale*1.15);showUtilityPanel("Zoom in","Increase PDF magnification.","Zoom level: "+Math.round(scale/1.35*100)+"%.");renderPage(pageNo);};
 $("zoomOutTool").onclick=()=>{if(!pdf){showUtilityPanel("Zoom out","Decrease PDF magnification.","Open a PDF before zooming.");setStatus("Open a PDF before zooming.");return;}scale=Math.max(.6,scale/1.15);showUtilityPanel("Zoom out","Decrease PDF magnification.","Zoom level: "+Math.round(scale/1.35*100)+"%.");renderPage(pageNo);};
