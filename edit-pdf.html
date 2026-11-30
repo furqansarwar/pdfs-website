@@ -27,13 +27,13 @@
 .annotation-layer .anno-note{background:#fff6c9;border:1px solid #e5bd47;border-radius:5px;padding:5px 7px;color:#594719;font-size:12px;box-shadow:0 2px 8px #0001}
 .annotation-layer .anno-text{color:#161616;font-family:Arial,sans-serif}
 .tool-help{padding:8px 14px;background:#f7f6ff;border-bottom:1px solid #eeebff;color:#665a96;font-size:11px}
-</style>
+.editor-tabs{display:flex;gap:8px;justify-content:center;margin:0 auto 16px}.editor-tabs button{border:1px solid #e1e4ee;background:#fff;color:#657087;border-radius:10px;padding:10px 18px;font:800 12px "DM Sans";cursor:pointer}.editor-tabs button.active{background:#eeeaff;border-color:#cfc5ff;color:#5d43d5}.rewrite-panel.hidden,.toolstrip.hidden{display:none!important}</style>
 </head>
 <body>
 <header class="top"><a class="brand" href="./"><span class="mark">P</span>PDFS <span style="font-weight:500;color:#8a91a3">Online</span></a><a class="back" href="./">← All PDF Tools</a></header>
 <main>
 <section class="heading"><div class="eyebrow">PDF editor</div><h1>Edit existing text in your PDF</h1><p class="sub">Select letters or words directly on the page, enter the replacement and download a corrected copy.</p></section>
-<div class="workspace">
+<div class="editor-tabs"><button class="active" id="rewriteTab">Rewrite existing text</button><button id="editorTab">PDF editor tools</button></div><div class="workspace">
 <section class="stage">
 <div class="toolbar">
 <button class="btn" id="openBtn">＋ Open PDF</button><input id="fileInput" type="file" accept="application/pdf,.pdf" hidden>
@@ -42,7 +42,7 @@
 <button class="btn primary" id="saveBtn" disabled>Download PDF</button>
 </div>
 
-<div class="toolstrip" id="editorTools" aria-label="PDF editing tools">
+<div class="toolstrip hidden" id="editorTools" aria-label="PDF editing tools">
 <button class="btn active" data-mode="select">Select / Rewrite</button>
 <button class="btn" data-mode="text">Add text</button>
 <button class="btn" data-mode="highlight">Highlight</button>
@@ -61,7 +61,7 @@
 <div class="tool-help" id="toolHelp">Select text on the page to replace existing letters or words. Choose another tool to add content.</div>
 <div class="canvas-area" id="canvasArea"><div class="empty"><div class="big">▤</div><strong>Open a PDF to get started</strong><p>Your document stays in this browser. Select existing text on the page to make a correction.</p><button class="btn primary" id="emptyOpen">Choose PDF</button></div></div>
 </section>
-<aside class="panel">
+<aside class="panel rewrite-panel" id="rewritePanel">
 <h2>Replace selected text</h2><p>Drag across the exact letters or words you want to change on the PDF page.</p>
 <div class="upload" id="dropZone"><div style="font-size:25px;color:#7658f2">⇧</div><strong>Open a PDF document</strong><span>PDF files only · processed locally</span><button class="btn" id="chooseBtn">Choose file</button></div>
 <label class="field-label" for="selectedText">Selected text</label><div class="selected" id="selectedText">Nothing selected yet</div>
@@ -173,6 +173,16 @@ async function savePdf(){
  }catch(err){setStatus(err.message||"Could not save this PDF. It may be encrypted or unsupported.");}
  finally{btn.disabled=false}
 }
+
+
+function switchEditorTab(which){
+ const rewrite=which==="rewrite";
+ $("rewriteTab").classList.toggle("active",rewrite);$("editorTab").classList.toggle("active",!rewrite);
+ $("rewritePanel").classList.toggle("hidden",!rewrite);$("editorTools").classList.toggle("hidden",rewrite);
+ if(!rewrite)setMode("text");else setMode("select");
+}
+$("rewriteTab").addEventListener("click",()=>switchEditorTab("rewrite"));
+$("editorTab").addEventListener("click",()=>switchEditorTab("editor"));
 
 const toolHelp={
  select:"Drag across existing PDF letters or words, then replace the selection.",
