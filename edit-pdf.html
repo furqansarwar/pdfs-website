@@ -27,7 +27,7 @@
 .annotation-layer .anno-note{background:#fff6c9;border:1px solid #e5bd47;border-radius:5px;padding:5px 7px;color:#594719;font-size:12px;box-shadow:0 2px 8px #0001}
 .annotation-layer .anno-text{color:#161616;font-family:Arial,sans-serif}
 .tool-help{padding:8px 14px;background:#f7f6ff;border-bottom:1px solid #eeebff;color:#665a96;font-size:11px}
-.editor-tabs{display:flex;gap:8px;justify-content:center;margin:0 auto 16px}.editor-tabs button{border:1px solid #e1e4ee;background:#fff;color:#657087;border-radius:10px;padding:10px 18px;font:800 12px "DM Sans";cursor:pointer}.editor-tabs button.active{background:#eeeaff;border-color:#cfc5ff;color:#5d43d5}.rewrite-panel.hidden,.toolstrip.hidden{display:none!important}</style>
+.editor-tabs{display:flex;gap:8px;justify-content:center;margin:0 auto 16px}.editor-tabs button{border:1px solid #e1e4ee;background:#fff;color:#657087;border-radius:10px;padding:10px 18px;font:800 12px "DM Sans";cursor:pointer}.editor-tabs button.active{background:#eeeaff;border-color:#cfc5ff;color:#5d43d5}.rewrite-panel.hidden,.toolstrip.hidden{display:none!important}.tool-panel.hidden{display:none!important}.tool-form-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}.color-field{height:40px;padding:4px}.tool-panel textarea{resize:vertical;min-height:86px}</style>
 </head>
 <body>
 <header class="top"><a class="brand" href="./"><span class="mark">P</span>PDFS <span style="font-weight:500;color:#8a91a3">Online</span></a><a class="back" href="./">← All PDF Tools</a></header>
@@ -70,6 +70,14 @@
 <div class="hint">Tip: select text on the PDF page first. You can make multiple corrections before downloading.</div>
 <div class="notice"><strong>Important:</strong> This editor covers the selected area with white and redraws replacement text. Best results are on white or light, plain backgrounds. Font matching and complex layouts may vary; scanned PDFs need OCR first.</div>
 <div class="status" id="status" role="status">Ready.</div>
+</aside>
+<aside class="panel tool-panel hidden" id="toolPanel">
+<h2 id="toolPanelTitle">PDF editing tools</h2><p id="toolPanelDescription">Choose a tool from the toolbar to see its controls here.</p>
+<div id="toolForm" class="tool-form">
+<label class="field-label" for="toolTextInput">Text / comment / signature</label><textarea class="field" id="toolTextInput" rows="3" placeholder="Type the text you want to place on the PDF"></textarea>
+<div class="tool-form-grid"><div><label class="field-label" for="toolFontSize">Font size</label><input class="field" id="toolFontSize" type="number" min="6" max="96" value="16"></div><div><label class="field-label" for="toolColor">Text colour</label><input class="field color-field" id="toolColor" type="color" value="#202020"></div></div>
+<button class="btn primary" id="placeToolBtn" style="width:100%;margin-top:12px">Place on PDF</button></div>
+<div class="hint" id="toolPanelHint">Select a tool to begin. Drawing tools work by dragging directly on the PDF.</div><div class="status" id="toolPanelStatus" role="status">No tool selected.</div>
 </aside>
 </div>
 </main>
@@ -135,24 +143,10 @@ document.addEventListener("selectionchange",()=>{
  const anchor=closestTextLayer(sel.anchorNode),focus=closestTextLayer(sel.focusNode);
  if(!anchor||anchor!==focus||!anchor.isConnected){clearPendingSelection();return;}
  const wrap=anchor.parentElement,box=wrap.getBoundingClientRect(),selection=sel.getRangeAt(0);
- // Measure only the actual selected glyphs. A single PDF.js span can contain
- // many letters, so measuring the whole span/line causes imprecise masking.
- const walker=document.createTreeWalker(anchor,NodeFilter.SHOW_TEXT);
- const glyphs=[];let node;
- while((node=walker.nextNode())){
-  const value=node.nodeValue||"";
-  for(let i=0;i<value.length;i++){
-   const charRange=document.createRange();
-   charRange.setStart(node,i);charRange.setEnd(node,i+1);
-   // Keep character ranges that overlap the user's exact selection.
-   if(charRange.compareBoundaryPoints(Range.END_TO_START,selection)<=0 ||
-      charRange.compareBoundaryPoints(Range.START_TO_END,selection)>=0)continue;
-   const r=charRange.getBoundingClientRect();
-   if(r.width<=.15||r.height<=1||r.right<=box.left||r.left>=box.right)continue;
-   glyphs.push({x:Math.max(0,r.left-box.left),y:r.top-box.top,
-    w:Math.min(box.width,r.right-box.left)-Math.max(0,r.left-box.left),h:r.height});
-  }
- }
+ // The browser returns rectangles for the exact highlighted text range,
+ // including a single selected character inside a PDF.js text span.
+ const glyphs=Array.from(selection.getClientRects()).filter(r=>r.width>.15&&r.height>1&&r.right>box.left&&r.left<box.right)
+  .map(r=>({x:Math.max(0,r.left-box.left),y:r.top-box.top,w:Math.min(box.right,r.right)-Math.max(box.left,r.left),h:r.height}));
  if(!glyphs.length){clearPendingSelection();return;}
  glyphs.sort((a,b)=>a.y-b.y||a.x-b.x);
  // Join adjacent selected characters only; never expand the mask to the full line.
@@ -231,8 +225,8 @@ async function savePdf(){
 function switchEditorTab(which){
  const rewrite=which==="rewrite";
  $("rewriteTab").classList.toggle("active",rewrite);$("editorTab").classList.toggle("active",!rewrite);
- $("rewritePanel").classList.toggle("hidden",!rewrite);$("editorTools").classList.toggle("hidden",rewrite);
- if(!rewrite)setMode("text");else setMode("select");
+ $("rewritePanel").classList.toggle("hidden",!rewrite);$("editorTools").classList.toggle("hidden",rewrite);$("toolPanel").classList.toggle("hidden",rewrite);
+ setMode("select");
 }
 $("rewriteTab").addEventListener("click",()=>switchEditorTab("rewrite"));
 $("editorTab").addEventListener("click",()=>switchEditorTab("editor"));
@@ -249,14 +243,27 @@ const toolHelp={
  note:"Click on the page to add a comment.",
  signature:"Click on the page to type a signature."
 };
+let placementArmed=false;
 function setMode(mode){
- toolMode=mode;
+ toolMode=mode;placementArmed=false;
  if(mode!=="select"){pending=null;$("selectedText").textContent="Nothing selected yet";$("replacement").value="";$("applyBtn").disabled=true;window.getSelection()?.removeAllRanges();}
  document.querySelectorAll("[data-mode]").forEach(b=>b.classList.toggle("active",b.dataset.mode===mode));
  $("toolHelp").textContent=toolHelp[mode]||"Choose a tool.";
  const overlay=document.querySelector(".edit-overlay");if(overlay)overlay.style.pointerEvents=mode==="select"?"none":"auto";
+ const titles={select:"Select / Rewrite",text:"Add text",highlight:"Highlight",draw:"Freehand drawing",whiteout:"Whiteout",rect:"Rectangle",ellipse:"Ellipse",line:"Line",note:"Add comment",signature:"Add signature"};
+ const descriptions={select:"Select existing text directly on the PDF.",text:"Enter text below, press Place on PDF, then click where it should appear.",highlight:"Drag over the area you want to highlight.",draw:"Drag on the PDF page to draw freehand.",whiteout:"Drag over content to cover it.",rect:"Drag to draw a rectangle.",ellipse:"Drag to draw an ellipse.",line:"Drag to draw a line.",note:"Enter a comment, press Place on PDF, then click where it should appear.",signature:"Type your signature, press Place on PDF, then click where it should appear."};
+ $("toolPanelTitle").textContent=titles[mode]||"PDF editing tools";$("toolPanelDescription").textContent=descriptions[mode]||"Choose a tool.";
+ const needsText=["text","note","signature"].includes(mode);$("toolForm").classList.toggle("hidden",!needsText);
+ $("toolPanelHint").textContent=needsText?"After pressing Place on PDF, click once on the document to position it.":(mode==="select"?"Select existing letters or words in the PDF text layer.":"Drag directly on the PDF page to use this tool.");
+ $("toolPanelStatus").textContent=needsText?"Enter the content you want to place.":(mode==="select"?"Ready to select PDF text.":"Ready. Choose an area on the PDF page.");
 }
 document.querySelectorAll("[data-mode]").forEach(b=>b.addEventListener("click",()=>setMode(b.dataset.mode)));
+$("placeToolBtn").addEventListener("click",()=>{
+ if(!["text","note","signature"].includes(toolMode))return;
+ if(!$("toolTextInput").value.trim()){$("toolPanelStatus").textContent="Please enter the text first.";return;}
+ placementArmed=true;$("toolPanelStatus").textContent="Now click once on the PDF page to place it.";
+ setStatus("Click on the PDF page to place your "+toolMode+".");
+});
 function addAnnotation(annotation){annotations.push(annotation);history.push({kind:"annotation"});$("saveBtn").disabled=false;$("undoTool").disabled=false;}
 function paintAnnotations(layer,n){
  annotations.filter(a=>a.page===n).forEach(a=>{
@@ -275,10 +282,11 @@ function startAnnotation(e,wrap,layer,n){
  if(toolMode==="select"||!file)return;
  const rect=wrap.getBoundingClientRect(),x=e.clientX-rect.left,y=e.clientY-rect.top;
  if(["text","note","signature"].includes(toolMode)){
-  const promptText=toolMode==="note"?"Write your comment:":toolMode==="signature"?"Type your signature:":"Enter text to add:";
-  const value=prompt(promptText);if(!value)return;
-  const a={page:n,x,y,w:Math.max(120,value.length*9),h:28,type:toolMode,text:value,fontSize:toolMode==="signature"?24:16,color:"#202020"};
-  addAnnotation({...a,scale});paintAnnotations(layer,n);return;
+  if(!placementArmed){setStatus("Enter your text in the right panel and press Place on PDF first.");$("toolPanelStatus").textContent="Enter your content, then press Place on PDF.";return;}
+  const value=$("toolTextInput").value.trim();if(!value){$("toolPanelStatus").textContent="Please enter some text first.";return;}
+  const fontSize=Math.max(6,Math.min(96,Number($("toolFontSize").value)||16)),color=$("toolColor").value||"#202020";
+  const a={page:n,x,y,w:Math.max(120,value.length*fontSize*.58),h:Math.max(28,fontSize*1.6),type:toolMode,text:value,fontSize,color};
+  addAnnotation({...a,scale});paintAnnotations(layer,n);placementArmed=false;$("toolPanelStatus").textContent="Added to the page. You can place another item or download.";return;
  }
  e.preventDefault();dragState={type:toolMode,page:n,x,y,points:[{x,y}],layer,scale,pointerId:e.pointerId};
  try{layer.setPointerCapture(e.pointerId)}catch(_){}
