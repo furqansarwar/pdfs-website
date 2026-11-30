@@ -313,9 +313,9 @@ $("undoTool").addEventListener("click",()=>{
  pending=null;$("selectedText").textContent="Nothing selected yet";$("replacement").value="";$("applyBtn").disabled=true;
  renderPage(pageNo);$("saveBtn").disabled=!history.length;$("undoTool").disabled=!history.length;
 });
-$("zoomInTool").onclick=()=>{scale=Math.min(2.5,scale*1.15);if(pdf)renderPage(pageNo)};
-$("zoomOutTool").onclick=()=>{scale=Math.max(.6,scale/1.15);if(pdf)renderPage(pageNo)};
-$("imageTool").onclick=()=>$("imageInput").click();
+$("zoomInTool").onclick=()=>{if(!pdf){showUtilityPanel("Zoom in","Increase PDF magnification.","Open a PDF before zooming.");setStatus("Open a PDF before zooming.");return;}scale=Math.min(2.5,scale*1.15);showUtilityPanel("Zoom in","Increase PDF magnification.","Zoom level: "+Math.round(scale/1.35*100)+"%.");renderPage(pageNo);};
+$("zoomOutTool").onclick=()=>{if(!pdf){showUtilityPanel("Zoom out","Decrease PDF magnification.","Open a PDF before zooming.");setStatus("Open a PDF before zooming.");return;}scale=Math.max(.6,scale/1.15);showUtilityPanel("Zoom out","Decrease PDF magnification.","Zoom level: "+Math.round(scale/1.35*100)+"%.");renderPage(pageNo);};
+$("imageTool").onclick=()=>{showUtilityPanel("Insert image","Choose a PNG or JPG image, then click the PDF page to place it.","Select an image file to continue.");if(!pdf){setStatus("Open a PDF before inserting an image.");return;}$("imageInput").click();};
 $("imageInput").onchange=async e=>{
  const f=e.target.files[0];e.target.value="";if(!f||!pdf)return;
  const data=await new Promise((res,rej)=>{const rd=new FileReader();rd.onload=()=>res(rd.result);rd.onerror=rej;rd.readAsDataURL(f)});
