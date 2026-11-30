@@ -59,7 +59,7 @@
 <button class="btn" id="rotateTool">Rotate page</button><button class="btn" id="deletePageTool">Delete page</button><button class="btn" id="zoomOutTool">−</button><button class="btn" id="zoomInTool">＋</button>
 </div>
 <div class="tool-help" id="toolHelp">Select text on the page to replace existing letters or words. Choose another tool to add content.</div>
-<div class="canvas-area" id="canvasArea"><div class="empty"><div class="big">▤</div><strong>Open a PDF to get started</strong><p>Your document stays in this browser. Select existing text on the page to make a correction.</p><button class="btn primary" id="emptyOpen">Choose PDF</button> <button class="btn" id="demoOpen">Load demo PDF</button></div></div>
+<div class="canvas-area" id="canvasArea"><div class="empty"><div class="big">▤</div><strong>Open a PDF to get started</strong><p>Your document stays in this browser. Select existing text on the page to make a correction.</p><button class="btn primary" id="emptyOpen">Choose PDF</button></div></div>
 </section>
 <aside class="panel rewrite-panel" id="rewritePanel">
 <h2>Replace selected text</h2><p>Drag across the exact letters or words you want to change on the PDF page.</p>
@@ -93,9 +93,6 @@ const canvasArea=$("canvasArea");
 function setStatus(message){$("status").textContent=message}
 function openPicker(){$("fileInput").click()}
 $("openBtn").addEventListener("click",openPicker);$("emptyOpen").addEventListener("click",openPicker);$("chooseBtn").addEventListener("click",openPicker);
-// Built-in demo document lets browser-based QA exercise the editor without a local file-picker upload.
-$("demoOpen").addEventListener("click",loadDemoPdf);
-async function loadDemoPdf(){try{const demo=await PDFLib.PDFDocument.create();const page=demo.addPage([612,792]);const font=await demo.embedFont(PDFLib.StandardFonts.Helvetica);const bold=await demo.embedFont(PDFLib.StandardFonts.HelveticaBold);page.drawText("PDFS Online — Editor Test Document",{x:60,y:710,size:20,font:bold,color:PDFLib.rgb(.12,.16,.25)});page.drawText("Character selection test: furqan sarwar",{x:60,y:650,size:16,font,color:PDFLib.rgb(.08,.08,.08)});page.drawText("Replace only one letter in this sentence.",{x:60,y:615,size:14,font,color:PDFLib.rgb(.08,.08,.08)});page.drawText("Second line for page navigation and annotation testing.",{x:60,y:580,size:12,font,color:PDFLib.rgb(.08,.08,.08)});page.drawText("Demo PDF — safe to edit; no personal information.",{x:60,y:90,size:10,font,color:PDFLib.rgb(.4,.4,.4)});const bytes=await demo.save();await loadFile(new File([bytes],"pdfs-editor-demo.pdf",{type:"application/pdf"}));}catch(err){setStatus(err.message||"Could not create demo PDF.");}}
 $("fileInput").addEventListener("change",e=>{if(e.target.files[0])loadFile(e.target.files[0])});
 $("prevBtn").addEventListener("click",()=>renderPage(Math.max(1,pageNo-1)));
 $("nextBtn").addEventListener("click",()=>renderPage(Math.min(pdf.numPages,pageNo+1)));
