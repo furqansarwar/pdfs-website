@@ -4093,3 +4093,38 @@ body {
     border-radius: 0;
   }
 }
+
+
+/* FINAL NAV CLEANUP: links are plain inline text, never button/pill boxes. */
+header.navbar nav#navLinks > a {
+  display: inline-block !important;
+  padding: 0 !important;
+  margin: 0 !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  transform: none !important;
+  line-height: 1.5;
+}
+header.navbar nav#navLinks > a::after {
+  display: none !important;
+  content: none !important;
+}
+header.navbar nav#navLinks > a:hover,
+header.navbar nav#navLinks > a:focus,
+header.navbar nav#navLinks > a:active {
+  padding: 0 !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  transform: none !important;
+}
+@media (max-width: 760px) {
+  header.navbar nav#navLinks > a {
+    display: block !important;
+    width: auto !important;
+    padding: 0 !important;
+  }
+}
