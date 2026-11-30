@@ -4049,3 +4049,47 @@ body {
 .vpe-added-text:focus{outline:2px solid #705be0}
 .vpe-status{position:sticky;bottom:0;background:#fff;border-top:1px solid #e4e7ee;padding:10px 16px;text-align:center;font-size:13px;color:#626b7b}
 @media(max-width:640px){.vpe-toolbar{padding:9px;gap:7px;flex-wrap:wrap}.vpe-toolbar>strong{font-size:12px;min-width:80px}.vpe-toolbar button{padding:9px;font-size:12px}.vpe-help{font-size:11px}.vpe-workspace{padding:5px}.vpe-canvas-wrap{justify-content:flex-start}}
+
+
+/* Restore the original clean text navigation (remove the pill/boxed links). */
+.navbar .nav-links {
+  gap: 31px;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+}
+.navbar .nav-links a {
+  padding: 0;
+  border-radius: 0;
+  color: #62677d;
+  font-size: 13px;
+}
+.navbar .nav-links a:hover {
+  color: var(--purple);
+  background: transparent;
+}
+@media (max-width: 1000px) {
+  .navbar .nav-links { gap: 17px; }
+  .navbar .nav-links a { padding: 0; }
+}
+@media (max-width: 760px) {
+  .navbar .nav-links {
+    top: 68px;
+    left: 0;
+    width: 100%;
+    padding: 23px 6%;
+    border: 0;
+    border-bottom: 1px solid var(--border);
+    border-radius: 0;
+    background: #fff;
+    box-shadow: 0 15px 25px #2520440c;
+    gap: 22px;
+  }
+  .navbar .nav-links a {
+    width: auto;
+    padding: 0;
+    border-radius: 0;
+  }
+}
