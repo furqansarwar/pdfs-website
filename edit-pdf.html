@@ -27,7 +27,7 @@
 .annotation-layer .anno-note{background:#fff6c9;border:1px solid #e5bd47;border-radius:5px;padding:5px 7px;color:#594719;font-size:12px;box-shadow:0 2px 8px #0001}
 .annotation-layer .anno-text{color:#161616;font-family:Arial,sans-serif}
 .tool-help{padding:8px 14px;background:#f7f6ff;border-bottom:1px solid #eeebff;color:#665a96;font-size:11px}
-.editor-tabs{display:flex;gap:8px;justify-content:center;margin:0 auto 16px}.editor-tabs button{border:1px solid #e1e4ee;background:#fff;color:#657087;border-radius:10px;padding:10px 18px;font:800 12px "DM Sans";cursor:pointer}.editor-tabs button.active{background:#eeeaff;border-color:#cfc5ff;color:#5d43d5}.rewrite-panel.hidden,.toolstrip.hidden{display:none!important}.tool-panel.hidden{display:none!important}.tool-form-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}.color-field{height:40px;padding:4px}.tool-panel textarea{resize:vertical;min-height:86px}</style>
+.editor-tabs{display:flex;gap:8px;justify-content:center;margin:0 auto 16px}.editor-tabs button{border:1px solid #e1e4ee;background:#fff;color:#657087;border-radius:10px;padding:10px 18px;font:800 12px "DM Sans";cursor:pointer}.editor-tabs button.active{background:#eeeaff;border-color:#cfc5ff;color:#5d43d5}.rewrite-panel.hidden,.toolstrip.hidden{display:none!important}.tool-panel.hidden{display:none!important}.tool-form-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}.color-field{height:40px;padding:4px}.tool-panel textarea{resize:vertical;min-height:86px}.tool-options{display:grid;gap:12px;padding:13px;margin:12px 0;background:#f8f7ff;border:1px solid #ebe7ff;border-radius:12px}.tool-options .field-label{margin:0 0 6px}.tool-options input[type=range]{width:100%;accent-color:#684de0}.tool-option-row{display:flex;align-items:center;justify-content:space-between;gap:10px}.tool-option-value{font-size:11px;font-weight:800;color:#5d48c9}.edit-overlay.tool-active{cursor:crosshair}.drag-preview{position:absolute;z-index:5;pointer-events:none;border:2px solid #6a50df;background:rgba(106,80,223,.13);box-sizing:border-box}.drag-preview.highlight{border-color:#e0b51c;background:rgba(255,220,45,.38)}.drag-preview.whiteout{border-color:#8b93a5;background:rgba(255,255,255,.92)}</style>
 </head>
 <body>
 <header class="top"><a class="brand" href="./"><span class="mark">P</span>PDFS <span style="font-weight:500;color:#8a91a3">Online</span></a><a class="back" href="./">← All PDF Tools</a></header>
@@ -77,7 +77,7 @@
 <label class="field-label" for="toolTextInput">Text / comment / signature</label><textarea class="field" id="toolTextInput" rows="3" placeholder="Type the text you want to place on the PDF"></textarea>
 <div class="tool-form-grid"><div><label class="field-label" for="toolFontSize">Font size</label><input class="field" id="toolFontSize" type="number" min="6" max="96" value="16"></div><div><label class="field-label" for="toolColor">Text colour</label><input class="field color-field" id="toolColor" type="color" value="#202020"></div></div>
 <button class="btn primary" id="placeToolBtn" style="width:100%;margin-top:12px">Place on PDF</button></div>
-<div class="hint" id="toolPanelHint">Select a tool to begin. Drawing tools work by dragging directly on the PDF.</div><div class="status" id="toolPanelStatus" role="status">No tool selected.</div>
+<div class="tool-options hidden" id="toolOptions"><div><label class="field-label" for="shapeColor">Tool colour</label><input class="field color-field" id="shapeColor" type="color" value="#f3ce36"></div><div id="opacityOption"><div class="tool-option-row"><label class="field-label" for="shapeOpacity">Opacity</label><span class="tool-option-value" id="opacityValue">38%</span></div><input id="shapeOpacity" type="range" min="10" max="100" value="38"></div><div id="widthOption"><div class="tool-option-row"><label class="field-label" for="shapeWidth">Stroke width</label><span class="tool-option-value" id="widthValue">2 px</span></div><input id="shapeWidth" type="range" min="1" max="12" value="2"></div></div><div class="hint" id="toolPanelHint">Select a tool to begin. Drawing tools work by dragging directly on the PDF.</div><div class="status" id="toolPanelStatus" role="status">No tool selected.</div>
 </aside>
 </div>
 </main>
@@ -203,12 +203,12 @@ async function savePdf(){
    const color=PDFLib.rgb((a.color||"#202020").slice(1,3)?parseInt((a.color||"#202020").slice(1,3),16)/255:0.1,parseInt((a.color||"#202020").slice(3,5),16)/255,parseInt((a.color||"#202020").slice(5,7),16)/255);
    if(a.type==="text"||a.type==="signature"||a.type==="note")p.drawText(a.text,{x,y:y+Math.max(2,h*.18),size:Math.max(8,(a.fontSize||16)/scale),font,color,maxWidth:Math.max(40,w||180)});
    else if(a.type==="whiteout")p.drawRectangle({x,y,width:w,height:h,color:PDFLib.rgb(1,1,1),borderWidth:0});
-   else if(a.type==="highlight")p.drawRectangle({x,y,width:w,height:h,color:PDFLib.rgb(1,.88,.2),opacity:.35,borderWidth:0});
-   else if(a.type==="rect")p.drawRectangle({x,y,width:w,height:h,color:PDFLib.rgb(1,1,1),opacity:0,borderColor:color,borderOpacity:1,borderWidth:1.5});
-   else if(a.type==="ellipse")p.drawEllipse({x:x+w/2,y:y+h/2,xScale:w/2,yScale:h/2,borderColor:color,borderWidth:1.5});
+   else if(a.type==="highlight"){const hc=a.color||"#f3ce36";p.drawRectangle({x,y,width:w,height:h,color:PDFLib.rgb(parseInt(hc.slice(1,3),16)/255,parseInt(hc.slice(3,5),16)/255,parseInt(hc.slice(5,7),16)/255),opacity:a.opacity??.38,borderWidth:0});}
+   else if(a.type==="rect")p.drawRectangle({x,y,width:w,height:h,color:PDFLib.rgb(1,1,1),opacity:0,borderColor:color,borderOpacity:1,borderWidth:a.strokeWidth||2});
+   else if(a.type==="ellipse")p.drawEllipse({x:x+w/2,y:y+h/2,xScale:w/2,yScale:h/2,borderColor:color,borderWidth:a.strokeWidth||2});
    else if(a.type==="line"||a.type==="draw"){
     const pts=a.points||[{x:a.x,y:a.y},{x:a.x+a.w,y:a.y+a.h}];
-    for(let k=1;k<pts.length;k++)p.drawLine({start:{x:pts[k-1].x/as,y:H-pts[k-1].y/as},end:{x:pts[k].x/as,y:H-pts[k].y/as},thickness:1.5,color});
+    for(let k=1;k<pts.length;k++)p.drawLine({start:{x:pts[k-1].x/as,y:H-pts[k-1].y/as},end:{x:pts[k].x/as,y:H-pts[k].y/as},thickness:a.strokeWidth||2,color});
    }
    else if(a.type==="image"&&a.data){const bytes=await (await fetch(a.data)).arrayBuffer();const img=a.mime==="image/jpeg"?await doc.embedJpg(bytes):await doc.embedPng(bytes);p.drawImage(img,{x,y,width:w,height:h});}
   }
@@ -240,17 +240,17 @@ const toolHelp={
  note:"Click on the page to add a comment.",
  signature:"Click on the page to type a signature."
 };
-let placementArmed=false;
+let placementArmed=false;\nconst shapeColor=()=>$("shapeColor")?.value||"#f3ce36";\nconst shapeOpacity=()=>Math.max(.1,Math.min(1,(Number($("shapeOpacity")?.value)||38)/100));\nconst shapeWidth=()=>Math.max(1,Math.min(12,Number($("shapeWidth")?.value)||2));\n$("shapeOpacity").addEventListener("input",()=>$("opacityValue").textContent=$("shapeOpacity").value+"%");\n$("shapeWidth").addEventListener("input",()=>$("widthValue").textContent=$("shapeWidth").value+" px");
 function setMode(mode){
  toolMode=mode;placementArmed=false;
  if(mode!=="select"){pending=null;$("selectedText").textContent="Nothing selected yet";$("replacement").value="";$("applyBtn").disabled=true;window.getSelection()?.removeAllRanges();}
  document.querySelectorAll("[data-mode]").forEach(b=>b.classList.toggle("active",b.dataset.mode===mode));
  $("toolHelp").textContent=toolHelp[mode]||"Choose a tool.";
- const overlay=document.querySelector(".edit-overlay");if(overlay)overlay.style.pointerEvents=mode==="select"?"none":"auto";
+ const overlay=document.querySelector(".edit-overlay");if(overlay){overlay.style.pointerEvents=mode==="select"?"none":"auto";overlay.classList.toggle("tool-active",mode!=="select");}
  const titles={select:"Select / Rewrite",text:"Add text",highlight:"Highlight",draw:"Freehand drawing",whiteout:"Whiteout",rect:"Rectangle",ellipse:"Ellipse",line:"Line",note:"Add comment",signature:"Add signature"};
  const descriptions={select:"Select existing text directly on the PDF.",text:"Enter text below, press Place on PDF, then click where it should appear.",highlight:"Drag over the area you want to highlight.",draw:"Drag on the PDF page to draw freehand.",whiteout:"Drag over content to cover it.",rect:"Drag to draw a rectangle.",ellipse:"Drag to draw an ellipse.",line:"Drag to draw a line.",note:"Enter a comment, press Place on PDF, then click where it should appear.",signature:"Type your signature, press Place on PDF, then click where it should appear."};
  $("toolPanelTitle").textContent=titles[mode]||"PDF editing tools";$("toolPanelDescription").textContent=descriptions[mode]||"Choose a tool.";
- const needsText=["text","note","signature"].includes(mode);$("toolForm").classList.toggle("hidden",!needsText);
+ const needsText=["text","note","signature"].includes(mode);$("toolForm").classList.toggle("hidden",!needsText);const needsShape=["highlight","draw","rect","ellipse","line"].includes(mode);$("toolOptions").classList.toggle("hidden",!needsShape);$("opacityOption").classList.toggle("hidden",mode!=="highlight");$("widthOption").classList.toggle("hidden",!["draw","rect","ellipse","line"].includes(mode));if(mode==="highlight"){$("shapeColor").value="#f3ce36";$("shapeOpacity").value=38;$("opacityValue").textContent="38%";}
  $("toolPanelHint").textContent=needsText?"After pressing Place on PDF, click once on the document to position it.":(mode==="select"?"Select existing letters or words in the PDF text layer.":"Drag directly on the PDF page to use this tool.");
  $("toolPanelStatus").textContent=needsText?"Enter the content you want to place.":(mode==="select"?"Ready to select PDF text.":"Ready. Choose an area on the PDF page.");
 }
@@ -275,8 +275,8 @@ function paintAnnotations(layer,n){
   if(a.type==="image"&&a.data){const im=document.createElement("img");im.src=a.data;im.alt="Inserted image";im.style.width="100%";im.style.height="100%";im.style.objectFit="contain";node.append(im);}
   if(a.type==="text"||a.type==="signature"){node.textContent=a.text;node.style.fontSize=((a.fontSize||16)*factor)+"px";node.style.color=a.color||"#171717";if(a.type==="signature")node.style.fontFamily="cursive";}
   if(a.type==="note")node.textContent="✎ "+a.text;
-  if(a.type==="rect"||a.type==="ellipse"){node.style.borderColor=a.color||"#6048db";if(a.type==="ellipse")node.style.borderRadius="50%";}
-  if(a.type==="line"||a.type==="draw"){node.style.background="transparent";node.innerHTML="";const svg=document.createElementNS("http://www.w3.org/2000/svg","svg");svg.setAttribute("width",Math.max(2,aw));svg.setAttribute("height",Math.max(2,ah));svg.setAttribute("viewBox","0 0 "+Math.max(2,a.w)+" "+Math.max(2,a.h));svg.style.overflow="visible";const pl=document.createElementNS("http://www.w3.org/2000/svg","polyline");pl.setAttribute("fill","none");pl.setAttribute("stroke",a.color||"#222");pl.setAttribute("stroke-width","2");pl.setAttribute("points",(a.points||[{x:a.x,y:a.y},{x:a.x+a.w,y:a.y+a.h}]).map(p=>((p.x-a.x)*factor)+","+((p.y-a.y)*factor)).join(" "));svg.append(pl);node.append(svg);}
+  if(a.type==="highlight"){node.style.background=a.color||"#f3ce36";node.style.opacity=String(a.opacity??.38);node.style.border="0";}if(a.type==="rect"||a.type==="ellipse"){node.style.borderColor=a.color||"#6048db";node.style.borderWidth=(a.strokeWidth||2)+"px";if(a.type==="ellipse")node.style.borderRadius="50%";}
+  if(a.type==="line"||a.type==="draw"){node.style.background="transparent";node.innerHTML="";const svg=document.createElementNS("http://www.w3.org/2000/svg","svg");svg.setAttribute("width",Math.max(2,aw));svg.setAttribute("height",Math.max(2,ah));svg.setAttribute("viewBox","0 0 "+Math.max(2,a.w)+" "+Math.max(2,a.h));svg.style.overflow="visible";const pl=document.createElementNS("http://www.w3.org/2000/svg","polyline");pl.setAttribute("fill","none");pl.setAttribute("stroke",a.color||"#222");pl.setAttribute("stroke-width",String(a.strokeWidth||2));pl.setAttribute("points",(a.points||[{x:a.x,y:a.y},{x:a.x+a.w,y:a.y+a.h}]).map(p=>((p.x-a.x)*factor)+","+((p.y-a.y)*factor)).join(" "));svg.append(pl);node.append(svg);}
   layer.append(node);
  });
 }
@@ -301,14 +301,14 @@ function startAnnotation(e,wrap,layer,n){
 document.addEventListener("pointermove",e=>{
  if(!dragState||e.pointerId!==dragState.pointerId)return;
  const r=dragState.layer.parentElement.getBoundingClientRect(),x=Math.max(0,Math.min(r.width,e.clientX-r.left)),y=Math.max(0,Math.min(r.height,e.clientY-r.top));
- dragState.points.push({x,y});
+ dragState.points.push({x,y});let preview=dragState.preview;if(!preview){preview=document.createElement("div");preview.className="drag-preview "+(dragState.type==="highlight"?"highlight":dragState.type==="whiteout"?"whiteout":"");dragState.layer.appendChild(preview);dragState.preview=preview;}const left=Math.min(dragState.x,x),top=Math.min(dragState.y,y),width=Math.max(2,Math.abs(x-dragState.x)),height=Math.max(2,Math.abs(y-dragState.y));Object.assign(preview.style,{left:left+"px",top:top+"px",width:width+"px",height:height+"px",borderColor:shapeColor(),background:dragState.type==="highlight"?shapeColor():dragState.type==="whiteout"?"rgba(255,255,255,.92)":"rgba(106,80,223,.13)",opacity:dragState.type==="highlight"?String(shapeOpacity()):"1"});
 });
 document.addEventListener("pointerup",e=>{
  if(!dragState||e.pointerId!==dragState.pointerId)return;
- const d=dragState,pts=d.points,ex=pts[pts.length-1];
+ const d=dragState,pts=d.points,ex=pts[pts.length-1];if(d.preview)d.preview.remove();
  const minX=Math.min(...pts.map(p=>p.x)),minY=Math.min(...pts.map(p=>p.y)),maxX=Math.max(...pts.map(p=>p.x)),maxY=Math.max(...pts.map(p=>p.y));
  const x=minX,y=minY,w=Math.max(2,maxX-minX),h=Math.max(2,maxY-minY);
- addAnnotation({page:d.page,type:d.type,x,y,w,h,scale:d.scale,points:d.type==="draw"?pts:undefined,color:d.type==="highlight"?"#f3ce36":"#252525"});
+ addAnnotation({page:d.page,type:d.type,x,y,w,h,scale:d.scale,points:d.type==="draw"?pts:undefined,color:shapeColor(),opacity:shapeOpacity(),strokeWidth:shapeWidth()});
  paintAnnotations(d.layer,d.page);dragState=null;
 });
 document.addEventListener("pointercancel",()=>{dragState=null;});
