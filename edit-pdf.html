@@ -261,6 +261,11 @@ $("placeToolBtn").addEventListener("click",()=>{
  placementArmed=true;$("toolPanelStatus").textContent="Now click once on the PDF page to place it.";
  setStatus("Click on the PDF page to place your "+toolMode+".");
 });
+function showUtilityPanel(title,description,message){
+ $("toolPanelTitle").textContent=title;$("toolPanelDescription").textContent=description;
+ $("toolForm").classList.add("hidden");$("toolPanelHint").textContent=message;
+ $("toolPanelStatus").textContent=!pdf?"Open your PDF first.":message;
+}
 function addAnnotation(annotation){annotations.push(annotation);history.push({kind:"annotation"});$("saveBtn").disabled=false;$("undoTool").disabled=false;}
 function paintAnnotations(layer,n){
  annotations.filter(a=>a.page===n).forEach(a=>{
