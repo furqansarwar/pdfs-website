@@ -89,7 +89,7 @@ $("fileInput").addEventListener("change",e=>{if(e.target.files[0])loadFile(e.tar
 $("prevBtn").addEventListener("click",()=>renderPage(Math.max(1,pageNo-1)));
 $("nextBtn").addEventListener("click",()=>renderPage(Math.min(pdf.numPages,pageNo+1)));
 $("applyBtn").addEventListener("click",applyReplacement);
-$("replacement").addEventListener("input",()=>{$("applyBtn").disabled=!pending||!$("replacement").value.trim()});
+$("replacement").addEventListener("input",()=>{$("applyBtn").disabled=!pending||pending.multiLine||!$("replacement").value.trim()});
 $("saveBtn").addEventListener("click",savePdf);
 async function loadFile(f){
  if(f.type!=="application/pdf"&&!f.name.toLowerCase().endsWith(".pdf")){setStatus("Please choose a PDF file.");return}
@@ -126,18 +126,28 @@ document.addEventListener("selectionchange",()=>{
  const anchor=closestTextLayer(sel.anchorNode),focus=closestTextLayer(sel.focusNode);
  if(!anchor||anchor!==focus||!anchor.isConnected)return;
  const wrap=anchor.parentElement,box=wrap.getBoundingClientRect(),range=sel.getRangeAt(0);
- const rects=Array.from(range.getClientRects()).filter(r=>r.width>.5&&r.height>1&&r.right>box.left&&r.left<box.right)
-  .map(r=>({x:Math.max(0,r.left-box.left),y:Math.max(0,r.top-box.top),w:Math.min(box.width,r.right-box.left)-Math.max(0,r.left-box.left),h:r.height}));
- if(!rects.length)return;
+ const rawRects=Array.from(range.getClientRects()).filter(r=>r.width>.5&&r.height>1&&r.right>box.left&&r.left<box.right)
+  .map(r=>({x:Math.max(0,r.left-box.left),y:Math.max(0,r.top-box.top),w:Math.min(box.width,r.right-box.left)-Math.max(0,r.left-box.left),h:r.height}))
+  .sort((a,b)=>a.y-b.y||a.x-b.x);
+ if(!rawRects.length)return;
+ // PDF.js may split one visual line into many spans. Merge those span rectangles
+ // into one accurate line box before masking or positioning replacement text.
+ const rects=[];
+ for(const r of rawRects){
+  const line=rects.find(q=>Math.abs(q.y-r.y)<=Math.max(2,Math.min(q.h,r.h)*.35));
+  if(line){const right=Math.max(line.x+line.w,r.x+r.w),bottom=Math.max(line.y+line.h,r.y+r.h);line.x=Math.min(line.x,r.x);line.y=Math.min(line.y,r.y);line.w=right-line.x;line.h=bottom-line.y;}
+  else rects.push({...r});
+ }
  const span=closestTextSpan(sel.anchorNode,anchor)||closestTextSpan(sel.focusNode,anchor),css=span?getComputedStyle(span):null;
  pending={page:pageNo,rects,scale,pageHeight:pageViewport.height/scale,text:sel.toString(),
   fontPx:Math.max(6,Math.min(96,css&&Number.isFinite(parseFloat(css.fontSize))?parseFloat(css.fontSize):rects[0].h*.78)),
   fontFamily:css?.fontFamily||"Arial, sans-serif",fontWeight:css?.fontWeight||"400",fontStyle:css?.fontStyle||"normal",
-  selectedWidth:rects.length===1?rects[0].w:Math.max(...rects.map(r=>r.w)),selectedHeight:rects[0].h};
- $("selectedText").textContent=pending.text;$("applyBtn").disabled=!$("replacement").value.trim();
+  selectedWidth:rects[0].w,selectedHeight:rects[0].h,multiLine:rects.length>1};
+ $("selectedText").textContent=pending.text+(pending.multiLine?"\n(Select one line at a time for reliable replacement.)":"");$("applyBtn").disabled=pending.multiLine||!$("replacement").value.trim();
 });
 function applyReplacement(){
  if(!pending)return;const replacement=$("replacement").value;if(!replacement.trim())return;
+ if(pending.multiLine){setStatus("For accurate replacement, select one line at a time.");return;}
  edits.push({...pending,rects:pending.rects.map(r=>({...r})),replacement,fontPx:Math.max(6,pending.fontPx)});history.push({kind:"edit"});
  pending=null;$("replacement").value="";$("selectedText").textContent="Replacement added. Select more text or download.";
  $("applyBtn").disabled=true;window.getSelection()?.removeAllRanges();$("saveBtn").disabled=false;$("undoTool").disabled=false;
@@ -212,6 +222,7 @@ const toolHelp={
 };
 function setMode(mode){
  toolMode=mode;
+ if(mode!=="select"){pending=null;$("selectedText").textContent="Nothing selected yet";$("replacement").value="";$("applyBtn").disabled=true;window.getSelection()?.removeAllRanges();}
  document.querySelectorAll("[data-mode]").forEach(b=>b.classList.toggle("active",b.dataset.mode===mode));
  $("toolHelp").textContent=toolHelp[mode]||"Choose a tool.";
  const overlay=document.querySelector(".edit-overlay");if(overlay)overlay.style.pointerEvents=mode==="select"?"none":"auto";
@@ -226,7 +237,7 @@ function paintAnnotations(layer,n){
   if(a.type==="text"||a.type==="signature"){node.textContent=a.text;node.style.fontSize=(a.fontSize||16)+"px";node.style.color=a.color||"#171717";if(a.type==="signature")node.style.fontFamily="cursive";}
   if(a.type==="note")node.textContent="✎ "+a.text;
   if(a.type==="rect"||a.type==="ellipse"){node.style.borderColor=a.color||"#6048db";if(a.type==="ellipse")node.style.borderRadius="50%";}
-  if(a.type==="line"||a.type==="draw"){node.style.background="transparent";node.innerHTML="";const svg=document.createElementNS("http://www.w3.org/2000/svg","svg");svg.setAttribute("width",Math.max(2,a.w));svg.setAttribute("height",Math.max(2,a.h));svg.style.overflow="visible";const pl=document.createElementNS("http://www.w3.org/2000/svg","polyline");pl.setAttribute("fill","none");pl.setAttribute("stroke",a.color||"#222");pl.setAttribute("stroke-width","2");pl.setAttribute("points",(a.points||[{x:a.x,y:a.y},{x:a.x+a.w,y:a.y+a.h}]).map(p=>(p.x-a.x)+","+(p.y-a.y)).join(" "));svg.append(pl);node.append(svg);}
+  if(a.type==="line"||a.type==="draw"){node.style.background="transparent";node.innerHTML="";const svg=document.createElementNS("http://www.w3.org/2000/svg","svg");svg.setAttribute("width",Math.max(2,a.w));svg.setAttribute("height",Math.max(2,a.h));svg.setAttribute("viewBox","0 0 "+Math.max(2,a.w)+" "+Math.max(2,a.h));svg.style.overflow="visible";const pl=document.createElementNS("http://www.w3.org/2000/svg","polyline");pl.setAttribute("fill","none");pl.setAttribute("stroke",a.color||"#222");pl.setAttribute("stroke-width","2");pl.setAttribute("points",(a.points||[{x:a.x,y:a.y},{x:a.x+a.w,y:a.y+a.h}]).map(p=>(p.x-a.x)+","+(p.y-a.y)).join(" "));svg.append(pl);node.append(svg);}
   layer.append(node);
  });
 }
@@ -249,7 +260,9 @@ document.addEventListener("pointermove",e=>{
 });
 document.addEventListener("pointerup",e=>{
  if(!dragState||e.pointerId!==dragState.pointerId)return;
- const d=dragState,pts=d.points,ex=pts[pts.length-1],x=Math.min(d.x,ex.x),y=Math.min(d.y,ex.y),w=Math.max(2,Math.abs(ex.x-d.x)),h=Math.max(2,Math.abs(ex.y-d.y));
+ const d=dragState,pts=d.points,ex=pts[pts.length-1];
+ const minX=Math.min(...pts.map(p=>p.x)),minY=Math.min(...pts.map(p=>p.y)),maxX=Math.max(...pts.map(p=>p.x)),maxY=Math.max(...pts.map(p=>p.y));
+ const x=minX,y=minY,w=Math.max(2,maxX-minX),h=Math.max(2,maxY-minY);
  addAnnotation({page:d.page,type:d.type,x,y,w,h,scale:d.scale,points:d.type==="draw"?pts:undefined,color:d.type==="highlight"?"#f3ce36":"#252525"});
  paintAnnotations(d.layer,d.page);dragState=null;
 });
