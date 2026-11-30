@@ -88,7 +88,7 @@
 "use strict";
 const $ = id => document.getElementById(id);
 pdfjsLib.GlobalWorkerOptions.workerSrc = "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
-let file=null, pdf=null, pageNo=1, scale=1.35, pageViewport=null, edits=[], pending=null, annotations=[], history=[], toolMode='select', dragState=null, pendingImage=null;
+let file=null, pdf=null, pageNo=1, scale=1.35, pageViewport=null, edits=[], pending=null, annotations=[], history=[], toolMode='select', dragState=null, pendingImage=null, documentChanged=false;
 const canvasArea=$("canvasArea");
 function setStatus(message){$("status").textContent=message}
 function openPicker(){$("fileInput").click()}
@@ -101,7 +101,7 @@ $("replacement").addEventListener("input",()=>{$("applyBtn").disabled=!pending||
 $("saveBtn").addEventListener("click",savePdf);
 async function loadFile(f){
  if(f.type!=="application/pdf"&&!f.name.toLowerCase().endsWith(".pdf")){setStatus("Please choose a PDF file.");return}
- file=f;edits=[];annotations=[];history=[];pending=null;dragState=null;pendingImage=null;$("undoTool").disabled=true;$("selectedText").textContent="Nothing selected yet";$("replacement").value="";$("applyBtn").disabled=true;
+ file=f;edits=[];annotations=[];history=[];pending=null;dragState=null;pendingImage=null;documentChanged=false;$("undoTool").disabled=true;$("selectedText").textContent="Nothing selected yet";$("replacement").value="";$("applyBtn").disabled=true;
  $("filename").textContent=f.name;$("saveBtn").disabled=true;setStatus("Opening PDF…");
  try{pdf=await pdfjsLib.getDocument({data:new Uint8Array(await f.arrayBuffer())}).promise;pageNo=1;await renderPage(1);$("saveBtn").disabled=false;setStatus("PDF ready. Select text on the page to edit.");}
  catch(err){setStatus(err.message||"Could not open this PDF.");}
@@ -168,14 +168,14 @@ document.addEventListener("selectionchange",()=>{
 function applyReplacement(){
  if(!pending)return;const replacement=$("replacement").value;if(!replacement.trim())return;
  if(pending.multiLine){setStatus("For accurate replacement, select one line at a time.");return;}
- edits.push({...pending,rects:pending.rects.map(r=>({...r})),replacement,fontPx:Math.max(6,pending.fontPx)});history.push({kind:"edit"});
+ edits.push({...pending,rects:pending.rects.map(r=>({...r})),replacement,fontPx:Math.max(6,pending.fontPx)});history.push({kind:"edit"});documentChanged=true;
  pending=null;$("replacement").value="";$("selectedText").textContent="Replacement added. Select more text or download.";
  $("applyBtn").disabled=true;window.getSelection()?.removeAllRanges();$("saveBtn").disabled=false;$("undoTool").disabled=false;
  const overlay=document.querySelector(".edit-overlay");if(overlay)paintApplied(overlay,pageNo);
  setStatus("Correction added. You can continue editing or download the PDF.");
 }
 async function savePdf(){
- if(!file||(!edits.length&&!annotations.length)){setStatus("Make a text replacement or add an editor annotation first.");return}
+ if(!file||(!documentChanged&&!edits.length&&!annotations.length)){setStatus("Make a change to the PDF before downloading.");return}
  const btn=$("saveBtn");btn.disabled=true;setStatus("Applying edits and preparing your PDF…");
  try{
   const bytes=new Uint8Array(await file.arrayBuffer());const doc=await PDFLib.PDFDocument.load(bytes);
@@ -266,7 +266,7 @@ function showUtilityPanel(title,description,message){
  $("toolForm").classList.add("hidden");$("toolPanelHint").textContent=message;
  $("toolPanelStatus").textContent=!pdf?"Open your PDF first.":message;
 }
-function addAnnotation(annotation){annotations.push(annotation);history.push({kind:"annotation"});$("saveBtn").disabled=false;$("undoTool").disabled=false;}
+function addAnnotation(annotation){annotations.push(annotation);history.push({kind:"annotation"});documentChanged=true;$("saveBtn").disabled=false;$("undoTool").disabled=false;}
 function paintAnnotations(layer,n){
  annotations.filter(a=>a.page===n).forEach(a=>{
   const factor=scale/(a.scale||scale),ax=a.x*factor,ay=a.y*factor,aw=a.w*factor,ah=a.h*factor;
@@ -333,13 +333,13 @@ $("imageInput").onchange=async e=>{
 $("rotateTool").addEventListener("click",async()=>{
  if(!file||!pdf){showUtilityPanel("Rotate page","Rotate the current PDF page 90 degrees clockwise.","Open a PDF before rotating.");setStatus("Open a PDF before rotating a page.");return;}showUtilityPanel("Rotate page","Rotate the current PDF page 90 degrees clockwise.","Rotating the current page will clear edits on that page; download a copy first if needed.");try{
   const src=await PDFLib.PDFDocument.load(await file.arrayBuffer());const pg=src.getPage(pageNo-1);pg.setRotation(PDFLib.degrees((pg.getRotation().angle+90)%360));
-  const bytes=await src.save();file=new File([bytes],file.name,{type:"application/pdf"});pdf=await pdfjsLib.getDocument({data:new Uint8Array(bytes)}).promise;annotations=annotations.filter(a=>a.page!==pageNo);edits=edits.filter(a=>a.page!==pageNo);history=[];await renderPage(pageNo);setStatus("Page rotated. Existing edits on this page were cleared; please reapply them.");
+  const bytes=await src.save();file=new File([bytes],file.name,{type:"application/pdf"});pdf=await pdfjsLib.getDocument({data:new Uint8Array(bytes)}).promise;annotations=annotations.filter(a=>a.page!==pageNo);edits=edits.filter(a=>a.page!==pageNo);history=[];documentChanged=true;$("saveBtn").disabled=false;$("undoTool").disabled=true;await renderPage(pageNo);setStatus("Page rotated. Existing edits on this page were cleared; please reapply them.");
  }catch(err){setStatus(err.message||"Could not rotate page.");}
 });
 $("deletePageTool").addEventListener("click",async()=>{
  if(!file||!pdf){showUtilityPanel("Delete page","Remove the currently displayed page from the edited copy.","Open a PDF before deleting a page.");setStatus("Open a PDF before deleting a page.");return;}showUtilityPanel("Delete page","Remove the currently displayed page from the edited copy.","You will be asked to confirm page deletion.");if(pdf.numPages<=1){setStatus("A PDF must contain at least one page.");$("toolPanelStatus").textContent="A PDF must contain at least one page.";return;}
  if(!confirm("Delete the current page?"))return;
- try{const src=await PDFLib.PDFDocument.load(await file.arrayBuffer());src.removePage(pageNo-1);const bytes=await src.save();file=new File([bytes],file.name,{type:"application/pdf"});pdf=await pdfjsLib.getDocument({data:new Uint8Array(bytes)}).promise;annotations=annotations.filter(a=>a.page!==pageNo).map(a=>({...a,page:a.page>pageNo?a.page-1:a.page}));edits=edits.filter(a=>a.page!==pageNo).map(a=>({...a,page:a.page>pageNo?a.page-1:a.page}));history=[];pageNo=Math.min(pageNo,pdf.numPages);await renderPage(pageNo);setStatus("Page deleted.");}
+ try{const src=await PDFLib.PDFDocument.load(await file.arrayBuffer());src.removePage(pageNo-1);const bytes=await src.save();file=new File([bytes],file.name,{type:"application/pdf"});pdf=await pdfjsLib.getDocument({data:new Uint8Array(bytes)}).promise;annotations=annotations.filter(a=>a.page!==pageNo).map(a=>({...a,page:a.page>pageNo?a.page-1:a.page}));edits=edits.filter(a=>a.page!==pageNo).map(a=>({...a,page:a.page>pageNo?a.page-1:a.page}));history=[];documentChanged=true;$("saveBtn").disabled=false;$("undoTool").disabled=true;pageNo=Math.min(pageNo,pdf.numPages);await renderPage(pageNo);setStatus("Page deleted.");}
  catch(err){setStatus(err.message||"Could not delete page.");}
 });
 
