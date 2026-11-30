@@ -80,7 +80,7 @@
 "use strict";
 const $ = id => document.getElementById(id);
 pdfjsLib.GlobalWorkerOptions.workerSrc = "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
-let file=null, pdf=null, pageNo=1, scale=1.35, pageViewport=null, edits=[], pending=null;
+let file=null, pdf=null, pageNo=1, scale=1.35, pageViewport=null, edits=[], pending=null, annotations=[], toolMode='select', dragState=null;
 const canvasArea=$("canvasArea");
 function setStatus(message){$("status").textContent=message}
 function openPicker(){$("fileInput").click()}
@@ -107,7 +107,7 @@ async function renderPage(n){
  const textContent=await page.getTextContent();const task=pdfjsLib.renderTextLayer({textContent,container:layer,viewport:pageViewport,textDivs:[]});if(task.promise)await task.promise;
  const overlay=document.createElement("div");overlay.className="edit-overlay";wrap.appendChild(overlay);
  canvasArea.innerHTML="";canvasArea.appendChild(wrap);
- paintApplied(overlay,n);
+ paintApplied(overlay,n);\n paintAnnotations(overlay,n);\n overlay.style.pointerEvents=toolMode==="select"?"none":"auto";\n overlay.onpointerdown=e=>startAnnotation(e,wrap,overlay,n);
  $("pageLabel").textContent="Page "+n+" / "+pdf.numPages;$("prevBtn").disabled=n<=1;$("nextBtn").disabled=n>=pdf.numPages;
 }
 function paintApplied(overlay,n){
@@ -135,7 +135,7 @@ function applyReplacement(){
  setStatus("Correction added. You can continue editing or download the PDF.");
 }
 async function savePdf(){
- if(!file||!edits.length){setStatus("Select and apply at least one text replacement first.");return}
+ if(!file||(!edits.length&&!annotations.length)){setStatus("Make a text replacement or add an editor annotation first.");return}
  const btn=$("saveBtn");btn.disabled=true;setStatus("Applying edits and preparing your PDF…");
  try{
   const bytes=new Uint8Array(await file.arrayBuffer());const doc=await PDFLib.PDFDocument.load(bytes);
@@ -150,12 +150,94 @@ async function savePdf(){
    const x=first.x/edit.scale,y=h-(first.y+first.h*.83)/edit.scale;
    p.drawText(edit.replacement,{x,y,size,font,color:PDFLib.rgb(0.08,0.08,0.08),maxWidth:Math.max(30,(p.getWidth()-x-8))});
   }
+
+  for(const a of annotations){
+   const p=doc.getPage(a.page-1),H=p.getHeight(),x=a.x/scale,y=H-(a.y+a.h)/scale,w=a.w/scale,h=a.h/scale;
+   const color=PDFLib.rgb((a.color||"#202020").slice(1,3)?parseInt((a.color||"#202020").slice(1,3),16)/255:0.1,parseInt((a.color||"#202020").slice(3,5),16)/255,parseInt((a.color||"#202020").slice(5,7),16)/255);
+   if(a.type==="text"||a.type==="signature"||a.type==="note")p.drawText(a.text,{x,y:y+Math.max(2,h*.18),size:Math.max(8,(a.fontSize||16)/scale),font,color,maxWidth:Math.max(40,w||180)});
+   else if(a.type==="whiteout")p.drawRectangle({x,y,width:w,height:h,color:PDFLib.rgb(1,1,1),borderWidth:0});
+   else if(a.type==="highlight")p.drawRectangle({x,y,width:w,height:h,color:PDFLib.rgb(1,.88,.2),opacity:.35,borderWidth:0});
+   else if(a.type==="rect"||a.type==="ellipse")p.drawRectangle({x,y,width:w,height:h,borderColor:color,borderWidth:1.5, ...(a.type==="ellipse"?{borderColor:color}:{})});
+   else if(a.type==="line"||a.type==="draw"){
+    const pts=a.points||[{x:a.x,y:a.y},{x:a.x+a.w,y:a.y+a.h}];
+    for(let k=1;k<pts.length;k++)p.drawLine({start:{x:pts[k-1].x/scale,y:H-pts[k-1].y/scale},end:{x:pts[k].x/scale,y:H-pts[k].y/scale},thickness:1.5,color});
+   }
+   else if(a.type==="image"&&a.data){const bytes=await (await fetch(a.data)).arrayBuffer();const img=a.mime==="image/jpeg"?await doc.embedJpg(bytes):await doc.embedPng(bytes);p.drawImage(img,{x,y,width:w,height:h});}
+  }
   const out=await doc.save();const blob=new Blob([out],{type:"application/pdf"});const url=URL.createObjectURL(blob),a=document.createElement("a");a.href=url;a.download=file.name.replace(/\.pdf$/i,"")+"-edited.pdf";document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),2500);
   setStatus("Edited PDF downloaded. Please review the corrected pages.");
  }catch(err){setStatus(err.message||"Could not save this PDF. It may be encrypted or unsupported.");}
  finally{btn.disabled=false}
 }
-const dz=$("dropZone");dz.addEventListener("dragover",e=>{e.preventDefault();dz.style.borderColor="#7658f2"});dz.addEventListener("dragleave",()=>dz.style.borderColor="");dz.addEventListener("drop",e=>{e.preventDefault();dz.style.borderColor="";const f=e.dataTransfer.files[0];if(f)loadFile(f)});
+
+const toolHelp={
+ select:"Drag across existing PDF letters or words, then replace the selection.",
+ text:"Click on the page to add new text.",
+ highlight:"Drag across an area to highlight it.",
+ draw:"Drag on the page to draw freehand.",
+ whiteout:"Drag over content to cover it with white.",
+ rect:"Drag to draw a rectangle.",
+ ellipse:"Drag to draw an ellipse outline.",
+ line:"Drag to draw a line.",
+ note:"Click on the page to add a comment.",
+ signature:"Click on the page to type a signature."
+};
+function setMode(mode){
+ toolMode=mode;
+ document.querySelectorAll("[data-mode]").forEach(b=>b.classList.toggle("active",b.dataset.mode===mode));
+ $("toolHelp").textContent=toolHelp[mode]||"Choose a tool.";
+ const overlay=document.querySelector(".edit-overlay");if(overlay)overlay.style.pointerEvents=mode==="select"?"none":"auto";
+}
+document.querySelectorAll("[data-mode]").forEach(b=>b.addEventListener("click",()=>setMode(b.dataset.mode)));
+function paintAnnotations(layer,n){
+ annotations.filter(a=>a.page===n).forEach(a=>{
+  const node=document.createElement("div");node.className="anno anno-"+a.type;
+  Object.assign(node.style,{left:a.x+"px",top:a.y+"px",width:Math.max(1,a.w)+"px",height:Math.max(1,a.h)+"px"});
+  if(a.type==="text"||a.type==="signature"){node.textContent=a.text;node.style.fontSize=(a.fontSize||16)+"px";node.style.color=a.color||"#171717";if(a.type==="signature")node.style.fontFamily="cursive";}
+  if(a.type==="note")node.textContent="✎ "+a.text;
+  if(a.type==="rect"||a.type==="ellipse"){node.style.borderColor=a.color||"#6048db";if(a.type==="ellipse")node.style.borderRadius="50%";}
+  if(a.type==="line"||a.type==="draw"){node.style.background="transparent";node.innerHTML="";const svg=document.createElementNS("http://www.w3.org/2000/svg","svg");svg.setAttribute("width",Math.max(2,a.w));svg.setAttribute("height",Math.max(2,a.h));svg.style.overflow="visible";const pl=document.createElementNS("http://www.w3.org/2000/svg","polyline");pl.setAttribute("fill","none");pl.setAttribute("stroke",a.color||"#222");pl.setAttribute("stroke-width","2");pl.setAttribute("points",(a.points||[{x:a.x,y:a.y},{x:a.x+a.w,y:a.y+a.h}]).map(p=>(p.x-a.x)+","+(p.y-a.y)).join(" "));svg.append(pl);node.append(svg);}
+  layer.append(node);
+ });
+}
+function startAnnotation(e,wrap,layer,n){
+ if(toolMode==="select"||!file)return;
+ const rect=wrap.getBoundingClientRect(),x=e.clientX-rect.left,y=e.clientY-rect.top;
+ if(["text","note","signature"].includes(toolMode)){
+  const promptText=toolMode==="note"?"Write your comment:":toolMode==="signature"?"Type your signature:":"Enter text to add:";
+  const value=prompt(promptText);if(!value)return;
+  const a={page:n,x,y,w:Math.max(120,value.length*9),h:28,type:toolMode,text:value,fontSize:toolMode==="signature"?24:16,color:"#202020"};
+  annotations.push(a);paintAnnotations(layer,n);$("saveBtn").disabled=false;return;
+ }
+ dragState={type:toolMode,page:n,x,y,points:[{x,y}],layer};
+ layer.setPointerCapture(e.pointerId);
+}
+document.addEventListener("pointermove",e=>{
+ if(!dragState)return;
+ const r=dragState.layer.parentElement.getBoundingClientRect(),x=e.clientX-r.left,y=e.clientY-r.top;
+ dragState.points.push({x,y});
+});
+document.addEventListener("pointerup",()=>{
+ if(!dragState)return;
+ const d=dragState,pts=d.points,ex=pts[pts.length-1],x=Math.min(d.x,ex.x),y=Math.min(d.y,ex.y),w=Math.max(2,Math.abs(ex.x-d.x)),h=Math.max(2,Math.abs(ex.y-d.y));
+ annotations.push({page:d.page,type:d.type,x,y,w,h,points:d.type==="draw"?pts:undefined,color:d.type==="highlight"?"#f3ce36":"#252525"});
+ paintAnnotations(d.layer,d.page);$("saveBtn").disabled=false;dragState=null;
+});
+$("undoTool").addEventListener("click",()=>{
+ if(annotations.length){annotations.pop();renderPage(pageNo);$("saveBtn").disabled=!(annotations.length||edits.length);}
+ else if(edits.length){edits.pop();renderPage(pageNo);$("saveBtn").disabled=!edits.length;}
+ $("undoTool").disabled=!annotations.length&&!edits.length;
+});
+$("zoomInTool").onclick=()=>{scale=Math.min(2.5,scale*1.15);if(pdf)renderPage(pageNo)};
+$("zoomOutTool").onclick=()=>{scale=Math.max(.6,scale/1.15);if(pdf)renderPage(pageNo)};
+$("imageTool").onclick=()=>$("imageInput").click();
+$("imageInput").onchange=async e=>{
+ const f=e.target.files[0];e.target.value="";if(!f||!pdf)return;
+ const data=await new Promise((res,rej)=>{const rd=new FileReader();rd.onload=()=>res(rd.result);rd.onerror=rej;rd.readAsDataURL(f)});
+ const a={page:pageNo,type:"image",x:35,y:35,w:180,h:130,data,mime:f.type};
+ annotations.push(a);renderPage(pageNo);$("saveBtn").disabled=false;$("undoTool").disabled=false;
+};
+\nconst dz=$("dropZone");dz.addEventListener("dragover",e=>{e.preventDefault();dz.style.borderColor="#7658f2"});dz.addEventListener("dragleave",()=>dz.style.borderColor="");dz.addEventListener("drop",e=>{e.preventDefault();dz.style.borderColor="";const f=e.dataTransfer.files[0];if(f)loadFile(f)});
 })();
 </script>
 </body>
