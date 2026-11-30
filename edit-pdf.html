@@ -160,7 +160,7 @@ async function savePdf(){
    if(a.type==="text"||a.type==="signature"||a.type==="note")p.drawText(a.text,{x,y:y+Math.max(2,h*.18),size:Math.max(8,(a.fontSize||16)/scale),font,color,maxWidth:Math.max(40,w||180)});
    else if(a.type==="whiteout")p.drawRectangle({x,y,width:w,height:h,color:PDFLib.rgb(1,1,1),borderWidth:0});
    else if(a.type==="highlight")p.drawRectangle({x,y,width:w,height:h,color:PDFLib.rgb(1,.88,.2),opacity:.35,borderWidth:0});
-   else if(a.type==="rect")p.drawRectangle({x,y,width:w,height:h,borderColor:color,borderWidth:1.5});
+   else if(a.type==="rect")p.drawRectangle({x,y,width:w,height:h,color:PDFLib.rgb(1,1,1),opacity:0,borderColor:color,borderOpacity:1,borderWidth:1.5});
    else if(a.type==="ellipse")p.drawEllipse({x:x+w/2,y:y+h/2,xScale:w/2,yScale:h/2,borderColor:color,borderWidth:1.5});
    else if(a.type==="line"||a.type==="draw"){
     const pts=a.points||[{x:a.x,y:a.y},{x:a.x+a.w,y:a.y+a.h}];
@@ -222,7 +222,7 @@ function startAnnotation(e,wrap,layer,n){
   const promptText=toolMode==="note"?"Write your comment:":toolMode==="signature"?"Type your signature:":"Enter text to add:";
   const value=prompt(promptText);if(!value)return;
   const a={page:n,x,y,w:Math.max(120,value.length*9),h:28,type:toolMode,text:value,fontSize:toolMode==="signature"?24:16,color:"#202020"};
-  annotations.push(a);paintAnnotations(layer,n);$("saveBtn").disabled=false;return;
+  annotations.push(a);paintAnnotations(layer,n);$("saveBtn").disabled=false;$("undoTool").disabled=false;return;
  }
  dragState={type:toolMode,page:n,x,y,points:[{x,y}],layer};
  layer.setPointerCapture(e.pointerId);
@@ -236,7 +236,7 @@ document.addEventListener("pointerup",()=>{
  if(!dragState)return;
  const d=dragState,pts=d.points,ex=pts[pts.length-1],x=Math.min(d.x,ex.x),y=Math.min(d.y,ex.y),w=Math.max(2,Math.abs(ex.x-d.x)),h=Math.max(2,Math.abs(ex.y-d.y));
  annotations.push({page:d.page,type:d.type,x,y,w,h,points:d.type==="draw"?pts:undefined,color:d.type==="highlight"?"#f3ce36":"#252525"});
- paintAnnotations(d.layer,d.page);$("saveBtn").disabled=false;dragState=null;
+ paintAnnotations(d.layer,d.page);$("saveBtn").disabled=false;$("undoTool").disabled=false;dragState=null;
 });
 $("undoTool").addEventListener("click",()=>{
  if(annotations.length){annotations.pop();renderPage(pageNo);$("saveBtn").disabled=!(annotations.length||edits.length);}
