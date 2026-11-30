@@ -123,29 +123,53 @@ function paintApplied(overlay,n){
 }
 function closestTextLayer(node){const el=node?.nodeType===1?node:node?.parentElement;return el?.closest?.(".textLayer")||null;}
 function closestTextSpan(node,layer){let el=node?.nodeType===1?node:node?.parentElement;while(el&&el!==layer){if(el.tagName==="SPAN")return el;el=el.parentElement;}return null;}
+function clearPendingSelection(){
+ pending=null;$("selectedText").textContent="Nothing selected yet";$("applyBtn").disabled=true;
+}
 document.addEventListener("selectionchange",()=>{
- const sel=window.getSelection();if(!sel||sel.isCollapsed||!sel.toString().length)return;
+ const sel=window.getSelection();
+ if(!sel||sel.isCollapsed||!sel.toString().length){clearPendingSelection();return;}
  const anchor=closestTextLayer(sel.anchorNode),focus=closestTextLayer(sel.focusNode);
- if(!anchor||anchor!==focus||!anchor.isConnected)return;
- const wrap=anchor.parentElement,box=wrap.getBoundingClientRect(),range=sel.getRangeAt(0);
- const rawRects=Array.from(range.getClientRects()).filter(r=>r.width>.5&&r.height>1&&r.right>box.left&&r.left<box.right)
-  .map(r=>({x:Math.max(0,r.left-box.left),y:Math.max(0,r.top-box.top),w:Math.min(box.width,r.right-box.left)-Math.max(0,r.left-box.left),h:r.height}))
-  .sort((a,b)=>a.y-b.y||a.x-b.x);
- if(!rawRects.length)return;
- // PDF.js may split one visual line into many spans. Merge those span rectangles
- // into one accurate line box before masking or positioning replacement text.
+ if(!anchor||anchor!==focus||!anchor.isConnected){clearPendingSelection();return;}
+ const wrap=anchor.parentElement,box=wrap.getBoundingClientRect(),selection=sel.getRangeAt(0);
+ // Measure only the actual selected glyphs. A single PDF.js span can contain
+ // many letters, so measuring the whole span/line causes imprecise masking.
+ const walker=document.createTreeWalker(anchor,NodeFilter.SHOW_TEXT);
+ const glyphs=[];let node;
+ while((node=walker.nextNode())){
+  const value=node.nodeValue||"";
+  for(let i=0;i<value.length;i++){
+   const charRange=document.createRange();
+   charRange.setStart(node,i);charRange.setEnd(node,i+1);
+   // Keep character ranges that overlap the user's exact selection.
+   if(charRange.compareBoundaryPoints(Range.END_TO_START,selection)<=0 ||
+      charRange.compareBoundaryPoints(Range.START_TO_END,selection)>=0)continue;
+   const r=charRange.getBoundingClientRect();
+   if(r.width<=.15||r.height<=1||r.right<=box.left||r.left>=box.right)continue;
+   glyphs.push({x:Math.max(0,r.left-box.left),y:r.top-box.top,
+    w:Math.min(box.width,r.right-box.left)-Math.max(0,r.left-box.left),h:r.height});
+  }
+ }
+ if(!glyphs.length){clearPendingSelection();return;}
+ glyphs.sort((a,b)=>a.y-b.y||a.x-b.x);
+ // Join adjacent selected characters only; never expand the mask to the full line.
  const rects=[];
- for(const r of rawRects){
-  const line=rects.find(q=>Math.abs(q.y-r.y)<=Math.max(2,Math.min(q.h,r.h)*.35));
-  if(line){const right=Math.max(line.x+line.w,r.x+r.w),bottom=Math.max(line.y+line.h,r.y+r.h);line.x=Math.min(line.x,r.x);line.y=Math.min(line.y,r.y);line.w=right-line.x;line.h=bottom-line.y;}
-  else rects.push({...r});
+ for(const g of glyphs){
+  const line=rects.find(q=>Math.abs(q.y-g.y)<=Math.max(2,Math.min(q.h,g.h)*.3));
+  if(line&&g.x<=line.x+line.w+3){
+   const right=Math.max(line.x+line.w,g.x+g.w),bottom=Math.max(line.y+line.h,g.y+g.h);
+   line.x=Math.min(line.x,g.x);line.y=Math.min(line.y,g.y);line.w=right-line.x;line.h=bottom-line.y;
+  }else rects.push({...g});
  }
  const span=closestTextSpan(sel.anchorNode,anchor)||closestTextSpan(sel.focusNode,anchor),css=span?getComputedStyle(span):null;
+ const lineYs=[];for(const r of rects)if(!lineYs.some(y=>Math.abs(y-r.y)<=Math.max(2,r.h*.3)))lineYs.push(r.y);
+ const multiLine=lineYs.length>1;
  pending={page:pageNo,rects,scale,pageHeight:pageViewport.height/scale,text:sel.toString(),
   fontPx:Math.max(6,Math.min(96,css&&Number.isFinite(parseFloat(css.fontSize))?parseFloat(css.fontSize):rects[0].h*.78)),
   fontFamily:css?.fontFamily||"Arial, sans-serif",fontWeight:css?.fontWeight||"400",fontStyle:css?.fontStyle||"normal",
-  selectedWidth:rects[0].w,selectedHeight:rects[0].h,multiLine:rects.length>1};
- $("selectedText").textContent=pending.text+(pending.multiLine?"\n(Select one line at a time for reliable replacement.)":"");$("applyBtn").disabled=pending.multiLine||!$("replacement").value.trim();
+  selectedWidth:rects.length===1?rects[0].w:Math.max(...rects.map(r=>r.w)),selectedHeight:rects[0].h,multiLine};
+ $("selectedText").textContent=pending.text+(multiLine?"\n(Select one line at a time for reliable replacement.)":"");
+ $("applyBtn").disabled=multiLine||!$("replacement").value.trim();
 });
 function applyReplacement(){
  if(!pending)return;const replacement=$("replacement").value;if(!replacement.trim())return;
