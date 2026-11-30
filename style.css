@@ -4189,3 +4189,73 @@ header.navbar nav#navLinks > a:active {
     transform: none !important;
   }
 }
+
+
+/* TOP NAVIGATION: premium animated text links (no pill/container boxes) */
+header.navbar .nav-links {
+  gap: 28px !important;
+  padding: 0 !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+  background: transparent !important;
+  box-shadow: none !important;
+}
+header.navbar .nav-links a {
+  position: relative !important;
+  display: inline-flex !important;
+  padding: 10px 2px !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  color: #252944 !important;
+  transition: color .25s ease, transform .25s cubic-bezier(.2,.8,.2,1) !important;
+}
+header.navbar .nav-links a::after {
+  content: "" !important;
+  position: absolute !important;
+  left: 50% !important;
+  right: auto !important;
+  bottom: 2px !important;
+  width: 0 !important;
+  height: 2px !important;
+  border-radius: 2px !important;
+  background: linear-gradient(90deg,#8b70ff,#5636d8) !important;
+  transform: translateX(-50%) !important;
+  transition: width .3s cubic-bezier(.2,.8,.2,1) !important;
+}
+header.navbar .nav-links a:hover {
+  color: #6848e8 !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  transform: translateY(-3px) !important;
+}
+header.navbar .nav-links a:hover::after,
+header.navbar .nav-links a:focus-visible::after {
+  width: 100% !important;
+}
+header.navbar .nav-links a:active {
+  transform: translateY(-1px) scale(.96) !important;
+}
+header.navbar .nav-cta {
+  transition: transform .28s ease, box-shadow .28s ease, background .28s ease !important;
+}
+header.navbar .nav-cta:hover {
+  transform: translateY(-3px) scale(1.035) !important;
+  box-shadow: 0 12px 28px rgba(104,72,232,.28) !important;
+}
+@media (max-width: 760px) {
+  header.navbar .nav-links {
+    gap: 12px !important;
+    padding: 18px !important;
+    border: 1px solid #eeeaff !important;
+    border-radius: 16px !important;
+    background: #fff !important;
+  }
+  header.navbar .nav-links a { padding: 10px 4px !important; }
+}
+@media (prefers-reduced-motion: reduce) {
+  header.navbar .nav-links a,
+  header.navbar .nav-links a::after,
+  header.navbar .nav-cta { transition: none !important; }
+}
