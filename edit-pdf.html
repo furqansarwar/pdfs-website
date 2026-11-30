@@ -88,7 +88,7 @@
 "use strict";
 const $ = id => document.getElementById(id);
 pdfjsLib.GlobalWorkerOptions.workerSrc = "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
-let file=null, pdf=null, pageNo=1, scale=1.35, pageViewport=null, edits=[], pending=null, annotations=[], history=[], toolMode='select', dragState=null;
+let file=null, pdf=null, pageNo=1, scale=1.35, pageViewport=null, edits=[], pending=null, annotations=[], history=[], toolMode='select', dragState=null, pendingImage=null;
 const canvasArea=$("canvasArea");
 function setStatus(message){$("status").textContent=message}
 function openPicker(){$("fileInput").click()}
@@ -101,7 +101,7 @@ $("replacement").addEventListener("input",()=>{$("applyBtn").disabled=!pending||
 $("saveBtn").addEventListener("click",savePdf);
 async function loadFile(f){
  if(f.type!=="application/pdf"&&!f.name.toLowerCase().endsWith(".pdf")){setStatus("Please choose a PDF file.");return}
- file=f;edits=[];annotations=[];history=[];pending=null;dragState=null;$("selectedText").textContent="Nothing selected yet";$("replacement").value="";$("applyBtn").disabled=true;
+ file=f;edits=[];annotations=[];history=[];pending=null;dragState=null;pendingImage=null;$("undoTool").disabled=true;$("selectedText").textContent="Nothing selected yet";$("replacement").value="";$("applyBtn").disabled=true;
  $("filename").textContent=f.name;$("saveBtn").disabled=true;setStatus("Opening PDF…");
  try{pdf=await pdfjsLib.getDocument({data:new Uint8Array(await f.arrayBuffer())}).promise;pageNo=1;await renderPage(1);$("saveBtn").disabled=false;setStatus("PDF ready. Select text on the page to edit.");}
  catch(err){setStatus(err.message||"Could not open this PDF.");}
@@ -281,8 +281,13 @@ function paintAnnotations(layer,n){
  });
 }
 function startAnnotation(e,wrap,layer,n){
- if(toolMode==="select"||!file)return;
+ if(toolMode==="select")return;
+ if(!file){setStatus("Open a PDF before using editing tools.");$("toolPanelStatus").textContent="Open a PDF first.";return;}
  const rect=wrap.getBoundingClientRect(),x=e.clientX-rect.left,y=e.clientY-rect.top;
+ if(toolMode==="image"){
+  if(!pendingImage){setStatus("Choose an image file first.");return;}
+  const a={page:n,type:"image",x,y,w:180,h:130,data:pendingImage.data,mime:pendingImage.mime,scale};addAnnotation(a);pendingImage=null;paintAnnotations(layer,n);setStatus("Image placed on the PDF.");$("toolPanelStatus").textContent="Image placed. Download when ready.";return;
+ }
  if(["text","note","signature"].includes(toolMode)){
   if(!placementArmed){setStatus("Enter your text in the right panel and press Place on PDF first.");$("toolPanelStatus").textContent="Enter your content, then press Place on PDF.";return;}
   const value=$("toolTextInput").value.trim();if(!value){$("toolPanelStatus").textContent="Please enter some text first.";return;}
@@ -308,10 +313,11 @@ document.addEventListener("pointerup",e=>{
 });
 document.addEventListener("pointercancel",()=>{dragState=null;});
 $("undoTool").addEventListener("click",()=>{
- const last=history.pop();if(!last)return;
+ if(!history.length){setStatus("There is no change to undo.");$("toolPanelStatus").textContent="There is no change to undo.";return;}
+ const last=history.pop();
  if(last.kind==="annotation")annotations.pop();else edits.pop();
  pending=null;$("selectedText").textContent="Nothing selected yet";$("replacement").value="";$("applyBtn").disabled=true;
- renderPage(pageNo);$("saveBtn").disabled=!history.length;$("undoTool").disabled=!history.length;
+ renderPage(pageNo);$("saveBtn").disabled=!history.length;$("undoTool").disabled=!history.length;setStatus("Last change undone.");$("toolPanelStatus").textContent="Last change undone.";
 });
 $("zoomInTool").onclick=()=>{if(!pdf){showUtilityPanel("Zoom in","Increase PDF magnification.","Open a PDF before zooming.");setStatus("Open a PDF before zooming.");return;}scale=Math.min(2.5,scale*1.15);showUtilityPanel("Zoom in","Increase PDF magnification.","Zoom level: "+Math.round(scale/1.35*100)+"%.");renderPage(pageNo);};
 $("zoomOutTool").onclick=()=>{if(!pdf){showUtilityPanel("Zoom out","Decrease PDF magnification.","Open a PDF before zooming.");setStatus("Open a PDF before zooming.");return;}scale=Math.max(.6,scale/1.15);showUtilityPanel("Zoom out","Decrease PDF magnification.","Zoom level: "+Math.round(scale/1.35*100)+"%.");renderPage(pageNo);};
@@ -319,19 +325,19 @@ $("imageTool").onclick=()=>{showUtilityPanel("Insert image","Choose a PNG or JPG
 $("imageInput").onchange=async e=>{
  const f=e.target.files[0];e.target.value="";if(!f||!pdf)return;
  const data=await new Promise((res,rej)=>{const rd=new FileReader();rd.onload=()=>res(rd.result);rd.onerror=rej;rd.readAsDataURL(f)});
- const a={page:pageNo,type:"image",x:35,y:35,w:180,h:130,data,mime:f.type};
- addAnnotation({...a,scale});renderPage(pageNo);
+ pendingImage={data,mime:f.type};toolMode="image";const overlay=document.querySelector(".edit-overlay");if(overlay)overlay.style.pointerEvents="auto";
+ $("toolPanelTitle").textContent="Place image";$("toolPanelDescription").textContent="Click the PDF page where the selected image should be inserted.";$("toolForm").classList.add("hidden");$("toolPanelHint").textContent="The image will be placed at the clicked position.";$("toolPanelStatus").textContent="Image selected. Click on the PDF page.";setStatus("Image selected. Click the page to place it.");
 };
 
 
 $("rotateTool").addEventListener("click",async()=>{
- if(!file||!pdf)return;try{
+ if(!file||!pdf){showUtilityPanel("Rotate page","Rotate the current PDF page 90 degrees clockwise.","Open a PDF before rotating.");setStatus("Open a PDF before rotating a page.");return;}showUtilityPanel("Rotate page","Rotate the current PDF page 90 degrees clockwise.","Rotating the current page will clear edits on that page; download a copy first if needed.");try{
   const src=await PDFLib.PDFDocument.load(await file.arrayBuffer());const pg=src.getPage(pageNo-1);pg.setRotation(PDFLib.degrees((pg.getRotation().angle+90)%360));
   const bytes=await src.save();file=new File([bytes],file.name,{type:"application/pdf"});pdf=await pdfjsLib.getDocument({data:new Uint8Array(bytes)}).promise;annotations=annotations.filter(a=>a.page!==pageNo);edits=edits.filter(a=>a.page!==pageNo);history=[];await renderPage(pageNo);setStatus("Page rotated. Existing edits on this page were cleared; please reapply them.");
  }catch(err){setStatus(err.message||"Could not rotate page.");}
 });
 $("deletePageTool").addEventListener("click",async()=>{
- if(!file||!pdf)return;if(pdf.numPages<=1){setStatus("A PDF must contain at least one page.");return}
+ if(!file||!pdf){showUtilityPanel("Delete page","Remove the currently displayed page from the edited copy.","Open a PDF before deleting a page.");setStatus("Open a PDF before deleting a page.");return;}showUtilityPanel("Delete page","Remove the currently displayed page from the edited copy.","You will be asked to confirm page deletion.");if(pdf.numPages<=1){setStatus("A PDF must contain at least one page.");$("toolPanelStatus").textContent="A PDF must contain at least one page.";return;}
  if(!confirm("Delete the current page?"))return;
  try{const src=await PDFLib.PDFDocument.load(await file.arrayBuffer());src.removePage(pageNo-1);const bytes=await src.save();file=new File([bytes],file.name,{type:"application/pdf"});pdf=await pdfjsLib.getDocument({data:new Uint8Array(bytes)}).promise;annotations=annotations.filter(a=>a.page!==pageNo).map(a=>({...a,page:a.page>pageNo?a.page-1:a.page}));edits=edits.filter(a=>a.page!==pageNo).map(a=>({...a,page:a.page>pageNo?a.page-1:a.page}));history=[];pageNo=Math.min(pageNo,pdf.numPages);await renderPage(pageNo);setStatus("Page deleted.");}
  catch(err){setStatus(err.message||"Could not delete page.");}
