@@ -56,7 +56,7 @@
 <button class="btn" id="imageTool">Insert image</button><input id="imageInput" type="file" accept="image/png,image/jpeg" hidden>
 <span class="tool-sep"></span>
 <button class="btn" id="undoTool" disabled>Undo</button>
-<button class="btn" id="zoomOutTool">−</button><button class="btn" id="zoomInTool">＋</button>
+<button class="btn" id="rotateTool">Rotate page</button><button class="btn" id="deletePageTool">Delete page</button><button class="btn" id="zoomOutTool">−</button><button class="btn" id="zoomInTool">＋</button>
 </div>
 <div class="tool-help" id="toolHelp">Select text on the page to replace existing letters or words. Choose another tool to add content.</div>
 <div class="canvas-area" id="canvasArea"><div class="empty"><div class="big">▤</div><strong>Open a PDF to get started</strong><p>Your document stays in this browser. Select existing text on the page to make a correction.</p><button class="btn primary" id="emptyOpen">Choose PDF</button></div></div>
@@ -130,7 +130,7 @@ function applyReplacement(){
  if(!pending)return;const replacement=$("replacement").value;if(!replacement.trim())return;
  edits.push({...pending,replacement,fontPx:Math.max(8,pending.fontPx)});
  pending=null;$("replacement").value="";$("selectedText").textContent="Replacement added. Select more text or download.";
- $("applyBtn").disabled=true;window.getSelection()?.removeAllRanges();
+ $("applyBtn").disabled=true;window.getSelection()?.removeAllRanges();$("saveBtn").disabled=false;$("undoTool").disabled=false;
  const overlay=document.querySelector(".edit-overlay");if(overlay)paintApplied(overlay,pageNo);
  setStatus("Correction added. You can continue editing or download the PDF.");
 }
@@ -157,7 +157,7 @@ async function savePdf(){
    if(a.type==="text"||a.type==="signature"||a.type==="note")p.drawText(a.text,{x,y:y+Math.max(2,h*.18),size:Math.max(8,(a.fontSize||16)/scale),font,color,maxWidth:Math.max(40,w||180)});
    else if(a.type==="whiteout")p.drawRectangle({x,y,width:w,height:h,color:PDFLib.rgb(1,1,1),borderWidth:0});
    else if(a.type==="highlight")p.drawRectangle({x,y,width:w,height:h,color:PDFLib.rgb(1,.88,.2),opacity:.35,borderWidth:0});
-   else if(a.type==="rect"||a.type==="ellipse")p.drawRectangle({x,y,width:w,height:h,borderColor:color,borderWidth:1.5, ...(a.type==="ellipse"?{borderColor:color}:{})});
+   else if(a.type==="rect")p.drawRectangle({x,y,width:w,height:h,borderColor:color,borderWidth:1.5});\n   else if(a.type==="ellipse")p.drawEllipse({x:x+w/2,y:y+h/2,xScale:w/2,yScale:h/2,borderColor:color,borderWidth:1.5});
    else if(a.type==="line"||a.type==="draw"){
     const pts=a.points||[{x:a.x,y:a.y},{x:a.x+a.w,y:a.y+a.h}];
     for(let k=1;k<pts.length;k++)p.drawLine({start:{x:pts[k-1].x/scale,y:H-pts[k-1].y/scale},end:{x:pts[k].x/scale,y:H-pts[k].y/scale},thickness:1.5,color});
@@ -193,7 +193,7 @@ function paintAnnotations(layer,n){
  annotations.filter(a=>a.page===n).forEach(a=>{
   const node=document.createElement("div");node.className="anno anno-"+a.type;
   Object.assign(node.style,{left:a.x+"px",top:a.y+"px",width:Math.max(1,a.w)+"px",height:Math.max(1,a.h)+"px"});
-  if(a.type==="text"||a.type==="signature"){node.textContent=a.text;node.style.fontSize=(a.fontSize||16)+"px";node.style.color=a.color||"#171717";if(a.type==="signature")node.style.fontFamily="cursive";}
+  if(a.type==="image"&&a.data){const im=document.createElement("img");im.src=a.data;im.alt="Inserted image";im.style.width="100%";im.style.height="100%";im.style.objectFit="contain";node.append(im);}\n  if(a.type==="text"||a.type==="signature"){node.textContent=a.text;node.style.fontSize=(a.fontSize||16)+"px";node.style.color=a.color||"#171717";if(a.type==="signature")node.style.fontFamily="cursive";}
   if(a.type==="note")node.textContent="✎ "+a.text;
   if(a.type==="rect"||a.type==="ellipse"){node.style.borderColor=a.color||"#6048db";if(a.type==="ellipse")node.style.borderRadius="50%";}
   if(a.type==="line"||a.type==="draw"){node.style.background="transparent";node.innerHTML="";const svg=document.createElementNS("http://www.w3.org/2000/svg","svg");svg.setAttribute("width",Math.max(2,a.w));svg.setAttribute("height",Math.max(2,a.h));svg.style.overflow="visible";const pl=document.createElementNS("http://www.w3.org/2000/svg","polyline");pl.setAttribute("fill","none");pl.setAttribute("stroke",a.color||"#222");pl.setAttribute("stroke-width","2");pl.setAttribute("points",(a.points||[{x:a.x,y:a.y},{x:a.x+a.w,y:a.y+a.h}]).map(p=>(p.x-a.x)+","+(p.y-a.y)).join(" "));svg.append(pl);node.append(svg);}
@@ -237,6 +237,19 @@ $("imageInput").onchange=async e=>{
  const a={page:pageNo,type:"image",x:35,y:35,w:180,h:130,data,mime:f.type};
  annotations.push(a);renderPage(pageNo);$("saveBtn").disabled=false;$("undoTool").disabled=false;
 };
+\n
+$("rotateTool").addEventListener("click",async()=>{
+ if(!file||!pdf)return;try{
+  const src=await PDFLib.PDFDocument.load(await file.arrayBuffer());const pg=src.getPage(pageNo-1);pg.setRotation(PDFLib.degrees((pg.getRotation().angle+90)%360));
+  const bytes=await src.save();file=new File([bytes],file.name,{type:"application/pdf"});pdf=await pdfjsLib.getDocument({data:new Uint8Array(bytes)}).promise;annotations=annotations.filter(a=>a.page!==pageNo);edits=edits.filter(a=>a.page!==pageNo);await renderPage(pageNo);setStatus("Page rotated. Existing edits on this page were cleared; please reapply them.");
+ }catch(err){setStatus(err.message||"Could not rotate page.");}
+});
+$("deletePageTool").addEventListener("click",async()=>{
+ if(!file||!pdf)return;if(pdf.numPages<=1){setStatus("A PDF must contain at least one page.");return}
+ if(!confirm("Delete the current page?"))return;
+ try{const src=await PDFLib.PDFDocument.load(await file.arrayBuffer());src.removePage(pageNo-1);const bytes=await src.save();file=new File([bytes],file.name,{type:"application/pdf"});pdf=await pdfjsLib.getDocument({data:new Uint8Array(bytes)}).promise;annotations=annotations.filter(a=>a.page!==pageNo).map(a=>({...a,page:a.page>pageNo?a.page-1:a.page}));edits=edits.filter(a=>a.page!==pageNo).map(a=>({...a,page:a.page>pageNo?a.page-1:a.page}));pageNo=Math.min(pageNo,pdf.numPages);await renderPage(pageNo);setStatus("Page deleted.");}
+ catch(err){setStatus(err.message||"Could not delete page.");}
+});
 \nconst dz=$("dropZone");dz.addEventListener("dragover",e=>{e.preventDefault();dz.style.borderColor="#7658f2"});dz.addEventListener("dragleave",()=>dz.style.borderColor="");dz.addEventListener("drop",e=>{e.preventDefault();dz.style.borderColor="";const f=e.dataTransfer.files[0];if(f)loadFile(f)});
 })();
 </script>
