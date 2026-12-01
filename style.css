@@ -4306,3 +4306,69 @@ header.navbar .nav-cta:hover {
   .support-form .support-field input,
   .support-form .support-field textarea { font-size: 16px; }
 }
+
+
+/* FINAL MOBILE NAV SAFETY OVERRIDE */
+@media (max-width: 760px) {
+  header.navbar {
+    position: sticky;
+    top: 0;
+    z-index: 1000;
+  }
+  header.navbar .nav-actions {
+    margin-left: auto;
+    gap: 10px;
+  }
+  header.navbar .menu-toggle {
+    display: inline-flex !important;
+    align-items: center;
+    justify-content: center;
+    width: 44px;
+    height: 44px;
+    padding: 0;
+    border: 1px solid #e9e5fb;
+    border-radius: 12px;
+    background: #fff;
+    color: #252044;
+    cursor: pointer;
+  }
+  header.navbar nav#navLinks {
+    display: none !important;
+    position: absolute;
+    top: 100%;
+    left: 0;
+    right: 0;
+    width: 100%;
+    max-height: calc(100vh - 72px);
+    overflow-y: auto;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 4px !important;
+    padding: 14px 5% 18px !important;
+    border: 0 !important;
+    border-bottom: 1px solid #e9e5fb !important;
+    border-radius: 0 0 18px 18px !important;
+    background: rgba(255,255,255,.98) !important;
+    box-shadow: 0 18px 34px rgba(31,24,83,.13) !important;
+  }
+  header.navbar nav#navLinks.active {
+    display: flex !important;
+  }
+  header.navbar nav#navLinks > a {
+    display: flex !important;
+    align-items: center;
+    min-height: 42px;
+    padding: 10px 12px !important;
+    border-radius: 9px !important;
+    font-size: 14px;
+  }
+  header.navbar nav#navLinks > a:hover,
+  header.navbar nav#navLinks > a:focus-visible {
+    background: #f5f2ff !important;
+    color: #6848e8 !important;
+  }
+}
+@media (min-width: 761px) {
+  header.navbar .menu-toggle { display: none !important; }
+  header.navbar nav#navLinks { display: flex !important; }
+}
