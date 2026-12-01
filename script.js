@@ -1192,25 +1192,30 @@ console.log("PDFS website initialized successfully.");
 
 
 /* ==========================================
-   PDFS — LIVE CMS + PRIVACY-LIGHT ANALYTICS
-   Public content is read through RLS-protected
-   Supabase tables. File processing stays local.
+   PDFS — LIGHTWEIGHT LIVE CMS
+   Public content uses the Supabase REST API.
+   No realtime client or third-party SDK needed.
 ========================================== */
 (async () => {
   const SUPABASE_URL = "https://ifbhikajorxrslvnxmjx.supabase.co";
   const SUPABASE_PUBLISHABLE_KEY = "sb_publishable_GZuBTRceNBx0sYIb4M4FOQ_ksWzxrq7";
-  try {
-    await window.pdfsLoadScript("https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2", () => !!window.supabase?.createClient);
-  } catch (error) {
-    console.warn("Live site content is temporarily unavailable.", error);
-    return;
-  }
-  const db = window.supabase.createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY);
+  const fetchPublicRows = async (table, query) => {
+    try {
+      const params = new URLSearchParams(query);
+      const response = await fetch(SUPABASE_URL + "/rest/v1/" + table + "?" + params.toString(), {
+        headers: { apikey: SUPABASE_PUBLISHABLE_KEY, Authorization: "Bearer " + SUPABASE_PUBLISHABLE_KEY }
+      });
+      if (!response.ok) return { data: null, error: new Error("CMS request failed: " + table) };
+      return { data: await response.json(), error: null };
+    } catch (error) {
+      return { data: null, error };
+    }
+  };
 
   const loadTools = async () => {
-    const { data, error } = await db.from("tools")
-      .select("slug,name,description,is_enabled,sort_order")
-      .order("sort_order", { ascending: true });
+    const { data, error } = await fetchPublicRows("tools", {
+      select: "slug,name,description,is_enabled,sort_order", order: "sort_order.asc"
+    });
     if (error || !data?.length) return;
     const cards = Array.from(document.querySelectorAll("[data-tool]"));
     data.forEach(item => {
@@ -1236,18 +1241,18 @@ console.log("PDFS website initialized successfully.");
   const loadFeaturedImageTool = async () => {
     const featured = document.querySelector("#imageToPdfQuick");
     if (!featured) return;
-    const { data, error } = await db.from("tools")
-      .select("is_enabled")
-      .eq("slug", "jpg-pdf")
-      .maybeSingle();
+    const { data: rows, error } = await fetchPublicRows("tools", {
+      select: "is_enabled", slug: "eq.jpg-pdf", limit: "1"
+    });
+    const data = rows?.[0] || null;
     // Keep the converter visible if the control record cannot be read.
     if (!error && data) featured.hidden = !data.is_enabled;
   };
 
   const loadFaqs = async () => {
-    const { data, error } = await db.from("faqs")
-      .select("question,answer,sort_order")
-      .order("sort_order", { ascending: true });
+    const { data, error } = await fetchPublicRows("faqs", {
+      select: "question,answer,sort_order", order: "sort_order.asc"
+    });
     if (error || !data?.length) return;
     const container = document.querySelector(".faq-container");
     if (!container) return;
@@ -1266,9 +1271,9 @@ console.log("PDFS website initialized successfully.");
 
   const loadBanners = async () => {
     const now = new Date().toISOString();
-    const { data, error } = await db.from("banners")
-      .select("title,message,cta_label,cta_url,image_url,starts_at,ends_at")
-      .eq("is_enabled", true);
+    const { data, error } = await fetchPublicRows("banners", {
+      select: "title,message,cta_label,cta_url,image_url,starts_at,ends_at", is_enabled: "eq.true"
+    });
     if (error || !data?.length) return;
     const active = data.find(item =>
       (!item.starts_at || item.starts_at <= now) &&
@@ -1299,9 +1304,9 @@ console.log("PDFS website initialized successfully.");
   };
 
   const loadCustomSections = async () => {
-    const { data, error } = await db.from("content_sections")
-      .select("slug,title,body,sort_order")
-      .order("sort_order", { ascending: true });
+    const { data, error } = await fetchPublicRows("content_sections", {
+      select: "slug,title,body,sort_order", order: "sort_order.asc"
+    });
     if (error || !data?.length) return;
     const main = document.querySelector("main");
     if (!main) return;
@@ -1323,9 +1328,9 @@ console.log("PDFS website initialized successfully.");
   };
 
   const loadSettings = async () => {
-    const { data, error } = await db.from("site_settings")
-      .select("setting_key,setting_value")
-      .eq("is_public", true);
+    const { data, error } = await fetchPublicRows("site_settings", {
+      select: "setting_key,setting_value", is_public: "eq.true"
+    });
     if (error || !data?.length) return;
     const settings = Object.fromEntries(data.map(item => [item.setting_key, item.setting_value]));
     if (typeof settings.site_title === "string" && settings.site_title.trim()) {
