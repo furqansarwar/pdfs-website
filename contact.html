@@ -8,7 +8,7 @@
   <meta name="robots" content="index,follow">
   <link rel="canonical" href="https://furqansarwar.github.io/pdfs-website/contact.html">
   <title>Contact Us | PDFS</title>
-  <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="style.css?v=support-form-v2">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
@@ -68,11 +68,11 @@
 
     <section class="contact-help-section">
       <div class="contact-section-heading"><span class="section-kicker">SEND A MESSAGE</span><h2>Contact <span>PDFS support</span></h2><p>Your message will appear in the secure admin Support Inbox.</p></div>
-      <form id="pdfsSupportForm" class="panel" style="max-width:760px;margin:0 auto;padding:24px;display:grid;gap:12px">
-        <label>Name<input name="name" required maxlength="100" style="display:block;width:100%;padding:13px;border:1px solid #ddd;border-radius:9px"></label>
-        <label>Email<input name="email" type="email" required maxlength="254" style="display:block;width:100%;padding:13px;border:1px solid #ddd;border-radius:9px"></label>
-        <label>Subject<input name="subject" required maxlength="160" style="display:block;width:100%;padding:13px;border:1px solid #ddd;border-radius:9px"></label>
-        <label>Message<textarea name="message" required minlength="5" maxlength="5000" rows="5" style="display:block;width:100%;padding:13px;border:1px solid #ddd;border-radius:9px"></textarea></label>
+      <form id="pdfsSupportForm" class="panel support-form" novalidate style="max-width:760px;margin:0 auto;padding:24px;display:grid;gap:12px">
+        <label class="support-field" for="supportName"><span>Name <span class="required-mark" aria-hidden="true">*</span></span><input id="supportName" name="name" autocomplete="name" required maxlength="100" aria-describedby="supportNameError" style="display:block;width:100%;padding:13px;border:1px solid #ddd;border-radius:9px"><small class="field-error" id="supportNameError"></small></label>
+        <label class="support-field" for="supportEmail"><span>Email <span class="required-mark" aria-hidden="true">*</span></span><input id="supportEmail" name="email" type="email" autocomplete="email" required maxlength="254" aria-describedby="supportEmailError" style="display:block;width:100%;padding:13px;border:1px solid #ddd;border-radius:9px"><small class="field-error" id="supportEmailError"></small></label>
+        <label class="support-field" for="supportSubject"><span>Subject <span class="required-mark" aria-hidden="true">*</span></span><input id="supportSubject" name="subject" required maxlength="160" aria-describedby="supportSubjectError" style="display:block;width:100%;padding:13px;border:1px solid #ddd;border-radius:9px"><small class="field-error" id="supportSubjectError"></small></label>
+        <label class="support-field" for="supportMessage"><span>Message <span class="required-mark" aria-hidden="true">*</span></span><textarea id="supportMessage" name="message" required minlength="5" maxlength="5000" rows="5" aria-describedby="supportMessageError" style="display:block;width:100%;padding:13px;border:1px solid #ddd;border-radius:9px"></textarea><small class="field-error" id="supportMessageError"></small></label>
         <button type="submit" class="contact-method-button phone-button">Send message</button><p id="supportFormStatus" role="status" aria-live="polite"></p>
       </form>
     </section>
@@ -104,8 +104,71 @@
   <footer class="legal-footer">© 2026 PDFS. All rights reserved. <span>Co-Founder: Muhammad Furqan Sarwar</span></footer>
 <script type="module">
 import { createClient } from "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm";
-const client=createClient("https://ifbhikajorxrslvnxmjx.supabase.co","sb_publishable_GZuBTRceNBx0sYIb4M4FOQ_ksWzxrq7");
-document.querySelector("#pdfsSupportForm").addEventListener("submit",async e=>{e.preventDefault();const form=e.currentTarget,button=form.querySelector("button"),status=document.querySelector("#supportFormStatus");button.disabled=true;status.textContent="Sending…";const values=Object.fromEntries(new FormData(form));const {error}=await client.from("support_messages").insert(values);if(error){status.textContent="Message could not be sent. Please try again later.";button.disabled=false;return;}form.reset();status.textContent="Your message has been sent. Thank you.";button.disabled=false;});
+const client = createClient("https://ifbhikajorxrslvnxmjx.supabase.co", "sb_publishable_GZuBTRceNBx0sYIb4M4FOQ_ksWzxrq7");
+const form = document.querySelector("#pdfsSupportForm");
+const status = document.querySelector("#supportFormStatus");
+const fields = [
+  { name: "name", id: "supportName", message: "Please enter your name." },
+  { name: "email", id: "supportEmail", message: "Enter a valid email address." },
+  { name: "subject", id: "supportSubject", message: "Please add a subject." },
+  { name: "message", id: "supportMessage", message: "Please write at least 5 characters." }
+];
+function validateField(field) {
+  const input = form.elements[field.name];
+  const value = input.value.trim();
+  let message = "";
+  if (!value) message = field.message;
+  else if (field.name === "email" && input.validity.typeMismatch) message = "Please enter a valid email address.";
+  else if (field.name === "message" && value.length < 5) message = "Your message must be at least 5 characters.";
+  const error = document.getElementById(field.id + "Error");
+  error.textContent = message;
+  input.setAttribute("aria-invalid", String(Boolean(message)));
+  input.classList.toggle("is-invalid", Boolean(message));
+  return !message;
+}
+fields.forEach(field => {
+  const input = form.elements[field.name];
+  input.addEventListener("input", () => {
+    if (input.getAttribute("aria-invalid") === "true") validateField(field);
+    if (status.dataset.state === "error") status.textContent = "";
+  });
+  input.addEventListener("blur", () => validateField(field));
+});
+form.addEventListener("submit", async event => {
+  event.preventDefault();
+  const valid = fields.map(validateField).every(Boolean);
+  if (!valid) {
+    status.dataset.state = "error";
+    status.textContent = "Please correct the highlighted fields before sending.";
+    form.querySelector('[aria-invalid="true"]')?.focus();
+    return;
+  }
+  const button = form.querySelector('button[type="submit"]');
+  button.disabled = true;
+  button.textContent = "Sending…";
+  status.dataset.state = "sending";
+  status.textContent = "Sending your message securely…";
+  const values = Object.fromEntries(new FormData(form));
+  const { error } = await client.from("support_messages").insert(values);
+  if (error) {
+    status.dataset.state = "error";
+    status.textContent = "We couldn’t send your message. Please try again or contact us on WhatsApp.";
+    button.disabled = false;
+    button.textContent = "Send message";
+    return;
+  }
+  form.reset();
+  fields.forEach(field => {
+    const input = form.elements[field.name];
+    input.removeAttribute("aria-invalid");
+    input.classList.remove("is-invalid");
+    document.getElementById(field.id + "Error").textContent = "";
+  });
+  status.dataset.state = "success";
+  status.textContent = "Your message has been sent. Thank you for contacting PDFS.";
+  button.disabled = false;
+  button.textContent = "Send message";
+});
 </script>
   <script src="visitor-tracking.js"></script>
 </body>
