@@ -2506,7 +2506,7 @@ header.navbar .nav-links a {
   gap: 14px;
 }
 
-.premium-footer .footer-column h4 {
+.premium-footer .footer-column h2 {
   margin: 8px 0 8px;
   color: #fff;
   font-size: 14px;
@@ -3423,7 +3423,7 @@ header.navbar .nav-links a {
   align-items: flex-start;
   gap: 13px;
 }
-.premium-footer .footer-column h4 {
+.premium-footer .footer-column h2 {
   margin: 0 0 7px;
   color: #fff;
   font-size: 13px;
