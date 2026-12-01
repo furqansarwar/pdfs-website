@@ -4259,3 +4259,50 @@ header.navbar .nav-cta:hover {
   header.navbar .nav-links a::after,
   header.navbar .nav-cta { transition: none !important; }
 }
+
+
+/* SUPPORT FORM — accessible validation states */
+.support-form .support-field {
+  display: grid;
+  gap: 7px;
+  color: #30364f;
+  font-size: 13px;
+  font-weight: 700;
+}
+.support-form .required-mark { color: #d04462; }
+.support-form .support-field input,
+.support-form .support-field textarea {
+  font: 500 14px "DM Sans", sans-serif;
+  color: #252944;
+  background: #fff;
+  outline: none;
+  transition: border-color .2s ease, box-shadow .2s ease, background .2s ease;
+}
+.support-form .support-field input:focus,
+.support-form .support-field textarea:focus {
+  border-color: #7255e9 !important;
+  box-shadow: 0 0 0 4px rgba(114,85,233,.12);
+}
+.support-form .support-field input.is-invalid,
+.support-form .support-field textarea.is-invalid {
+  border-color: #d04462 !important;
+  background: #fffafb;
+  box-shadow: 0 0 0 3px rgba(208,68,98,.09);
+}
+.support-form .field-error {
+  min-height: 0;
+  color: #bd3150;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.4;
+}
+.support-form .field-error:empty { display: none; }
+#supportFormStatus { font-size: 13px; line-height: 1.5; }
+#supportFormStatus[data-state="error"] { color: #bd3150; }
+#supportFormStatus[data-state="success"] { color: #18794e; }
+.support-form button:disabled { opacity: .7; cursor: wait; }
+@media (max-width: 600px) {
+  .support-form { padding: 18px !important; }
+  .support-form .support-field input,
+  .support-form .support-field textarea { font-size: 16px; }
+}
