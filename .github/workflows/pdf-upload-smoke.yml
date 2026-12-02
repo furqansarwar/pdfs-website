@@ -1,0 +1,35 @@
+name: PDF Upload Browser Test
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'edit-pdf.html'
+      - 'tests/**'
+      - '.github/workflows/pdf-upload-smoke.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  pdf-upload:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Check out website
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Install Playwright
+        run: npm install --no-save playwright
+
+      - name: Install Chromium
+        run: npx playwright install --with-deps chromium
+
+      - name: Test live PDF upload buttons
+        run: node tests/pdf-upload-smoke.cjs
