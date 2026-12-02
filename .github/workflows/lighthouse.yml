@@ -24,3 +24,5 @@ jobs:
             https://furqansarwar.github.io/pdfs-website/contact.html
           runs: 3
           uploadArtifacts: true
+
+# Re-run against the current published site after the PDF editor fixes.
