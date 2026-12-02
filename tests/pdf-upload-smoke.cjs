@@ -74,7 +74,7 @@ async function uploadThroughButton(page, selector, pdfBuffer) {
 (async () => {
   const browser = await chromium.launch({ headless: true });
   const page = await browser.newPage();
-  page.on("pageerror", error => diagnostics.pageErrors.push(error.message));
+  page.on("pageerror", error => diagnostics.pageErrors.push(error.stack || error.message));
   page.on("console", message => {
     if (message.type() === "error" || message.type() === "warning") diagnostics.console.push(message.type() + ": " + message.text());
   });
