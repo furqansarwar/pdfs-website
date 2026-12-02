@@ -51,8 +51,13 @@ function makePdf() {
       return sel.toString();
     });
     assert.ok(selection.length > 0, "PDF text must be selectable");
-    await page.waitForFunction(() => document.querySelector("#selectedText")?.textContent?.length > 0);
+    await page.waitForFunction(() => {
+      const value = document.querySelector("#selectedText")?.textContent?.trim() || "";
+      return value.length > 0 && value !== "Nothing selected yet" && !value.startsWith("Replacement added.");
+    }, { timeout: 10000 });
     await page.locator("#replacement").fill("ABC");
+    await page.locator("#applyBtn").waitFor({ state: "visible" });
+    await page.waitForFunction(() => !document.querySelector("#applyBtn")?.disabled, { timeout: 10000 });
     await page.locator("#applyBtn").click();
     await page.locator(".replacement-preview").filter({ hasText: "ABC" }).waitFor({ timeout: 10000 });
     assert.ok(await page.locator(".mask").count() > 0, "selected PDF text should be covered for replacement");
