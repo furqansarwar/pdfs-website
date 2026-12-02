@@ -329,7 +329,7 @@ async function savePdf(){
   }
   const out=await doc.save();const blob=new Blob([out],{type:"application/pdf"});const url=URL.createObjectURL(blob),a=document.createElement("a");a.href=url;a.download=file.name.replace(/\.pdf$/i,"")+"-edited.pdf";document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),2500);
   setStatus("Edited PDF downloaded. Please review the corrected pages.");
- }catch(err){setStatus(err.message||"Could not save this PDF. It may be encrypted or unsupported.");}
+ }catch(err){console.error("PDF export failed:",err);setStatus(err.message||"Could not save this PDF. It may be encrypted or unsupported.");}
  finally{btn.disabled=false}
 }
 
