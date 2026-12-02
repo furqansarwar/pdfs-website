@@ -233,7 +233,7 @@ function applyReplacement(){
  const overlay=document.querySelector(".edit-overlay");if(overlay)paintApplied(overlay,pageNo);
  setStatus("Correction added. You can continue editing or download the PDF.");
 }
-async async function savePdf(){
+async function savePdf(){
  if(!file||(!documentChanged&&!edits.length&&!annotations.length)){setStatus("Make a change to the PDF before downloading.");return}
  const btn=$("saveBtn");btn.disabled=true;setStatus("Applying edits and preparing your PDF…");
  try{
