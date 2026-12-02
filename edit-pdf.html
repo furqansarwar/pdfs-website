@@ -89,25 +89,64 @@
 (() => {
 "use strict";
 const $ = id => document.getElementById(id);
-pdfjsLib.GlobalWorkerOptions.workerSrc = "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
+let pdfEnginePromise=null;
+async function ensurePdfJs(){
+  if(typeof pdfjsLib!=="undefined"){
+    pdfjsLib.GlobalWorkerOptions.workerSrc="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
+    return;
+  }
+  if(!pdfEnginePromise){
+    pdfEnginePromise=(async()=>{
+      const sources=[
+        {script:"https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js",worker:"https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js"},
+        {script:"https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.min.js",worker:"https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.worker.min.js"},
+        {script:"https://unpkg.com/pdfjs-dist@3.11.174/build/pdf.min.js",worker:"https://unpkg.com/pdfjs-dist@3.11.174/build/pdf.worker.min.js"}
+      ];
+      let lastError=null;
+      for(const source of sources){
+        try{
+          await new Promise((resolve,reject)=>{
+            const script=document.createElement("script");
+            script.src=source.script;script.async=true;
+            script.onload=resolve;
+            script.onerror=()=>reject(new Error("Could not load "+source.script));
+            document.head.appendChild(script);
+          });
+          if(typeof pdfjsLib!=="undefined"){
+            pdfjsLib.GlobalWorkerOptions.workerSrc=source.worker;
+            return;
+          }
+        }catch(error){lastError=error;}
+      }
+      throw new Error("PDF reader could not load. Please check your internet connection and try again."+(lastError?" ("+lastError.message+")":""));
+    })();
+  }
+  try{await pdfEnginePromise;}finally{pdfEnginePromise=null;}
+}
 let file=null, pdf=null, pageNo=1, scale=1.35, pageViewport=null, edits=[], pending=null, annotations=[], history=[], toolMode='select', dragState=null, pendingImage=null, documentChanged=false;
 const canvasArea=$("canvasArea");
 function setStatus(message){$("status").textContent=message}
 function openPicker(){$("fileInput").click()}
 
+document.querySelectorAll(".file-picker-label").forEach(label=>{
+  label.addEventListener("click",event=>{
+    const input=label.querySelector(".file-picker-input");
+    if(!input||event.target===input)return;
+    event.preventDefault();
+    setStatus("Select a PDF from your device.");
+    try{
+      if(typeof input.showPicker==="function")input.showPicker();
+      else input.click();
+    }catch(error){input.click();}
+  });
+});
 document.querySelectorAll(".file-picker-input").forEach(input=>{
-  input.addEventListener("change",async e=>{
-    const selected=e.currentTarget.files&&e.currentTarget.files[0];
+  input.addEventListener("change",async event=>{
+    const selected=event.currentTarget.files&&event.currentTarget.files[0];
     if(!selected)return;
     setStatus("Selected: "+selected.name+". Reading file…");
-    try{
-      if(typeof pdfjsLib==="undefined")throw new Error("PDF reader library did not load. Refresh the page and try again.");
-      await loadFile(selected);
-    }catch(err){
-      setStatus("Upload failed: "+(err&&err.message?err.message:"Unknown file error"));
-    }finally{
-      e.currentTarget.value="";
-    }
+    try{await loadFile(selected);}
+    finally{event.currentTarget.value="";}
   });
 });
 $("prevBtn").addEventListener("click",()=>renderPage(Math.max(1,pageNo-1)));
@@ -117,10 +156,14 @@ $("replacement").addEventListener("input",()=>{$("applyBtn").disabled=!pending||
 $("saveBtn").addEventListener("click",savePdf);
 async function loadFile(f){
  if(f.type!=="application/pdf"&&!f.name.toLowerCase().endsWith(".pdf")){setStatus("Please choose a PDF file.");return}
- file=f;edits=[];annotations=[];history=[];pending=null;dragState=null;pendingImage=null;documentChanged=false;$("undoTool").disabled=true;$("selectedText").textContent="Nothing selected yet";$("replacement").value="";$("applyBtn").disabled=true;
- $("filename").textContent=f.name;$("saveBtn").disabled=true;setStatus("Opening PDF…");
- try{pdf=await pdfjsLib.getDocument({data:new Uint8Array(await f.arrayBuffer())}).promise;pageNo=1;await renderPage(1);$("saveBtn").disabled=false;setStatus("PDF ready. Select text on the page to edit.");}
- catch(err){setStatus(err.message||"Could not open this PDF.");}
+ $("filename").textContent=f.name;$("saveBtn").disabled=true;setStatus("Loading PDF reader…");
+ try{
+  await ensurePdfJs();
+  file=f;edits=[];annotations=[];history=[];pending=null;dragState=null;pendingImage=null;documentChanged=false;$("undoTool").disabled=true;$("selectedText").textContent="Nothing selected yet";$("replacement").value="";$("applyBtn").disabled=true;
+  setStatus("Opening "+f.name+"…");
+  pdf=await pdfjsLib.getDocument({data:new Uint8Array(await f.arrayBuffer())}).promise;
+  pageNo=1;await renderPage(1);$("saveBtn").disabled=false;setStatus("PDF ready. Select text on the page to edit.");
+ }catch(err){setStatus("Upload failed: "+(err&&err.message?err.message:"Could not open this PDF."));}
 }
 async function renderPage(n){
  if(!pdf)return;pageNo=n;pending=null;$("applyBtn").disabled=true;const page=await pdf.getPage(n);pageViewport=page.getViewport({scale});
