@@ -25,6 +25,9 @@ jobs:
         with:
           node-version: 22
 
+      - name: Check PDF editor JavaScript syntax
+        run: node tests/check-editor-syntax.cjs
+
       - name: Install Playwright
         run: npm install --no-save playwright
 
