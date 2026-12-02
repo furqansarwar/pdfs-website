@@ -26,6 +26,8 @@ function createOnePagePdf() {
   return Buffer.from(pdf, "binary");
 }
 
+const diagnostics = { console: [], failedRequests: [], pageErrors: [] };
+
 async function uploadThroughButton(page, selector, pdfBuffer) {
   const [chooser] = await Promise.all([
     page.waitForEvent("filechooser", { timeout: 15000 }),
@@ -37,11 +39,33 @@ async function uploadThroughButton(page, selector, pdfBuffer) {
     buffer: pdfBuffer,
   });
 
-  await page.waitForFunction(
-    () => document.querySelector("#status")?.textContent.includes("PDF ready."),
-    null,
-    { timeout: 60000 }
-  );
+  try {
+    await page.waitForFunction(() => {
+      const message = document.querySelector("#status")?.textContent || "";
+      return message.includes("PDF ready.") || message.startsWith("Upload failed:") || message.startsWith("Please choose a PDF");
+    }, null, { timeout: 20000 });
+  } catch {
+    const state = await page.evaluate(() => ({
+      status: document.querySelector("#status")?.textContent,
+      filename: document.querySelector("#filename")?.textContent,
+      fileInputs: [...document.querySelectorAll(".file-picker-input")].map(input => ({
+        id: input.id, files: input.files?.length || 0, value: input.value
+      })),
+      pdfJsLoaded: typeof window.pdfjsLib !== "undefined",
+      canvasCount: document.querySelectorAll("#canvasArea canvas").length
+    }));
+    throw new Error("Upload did not reach a terminal status. Browser state: " + JSON.stringify(state) +
+      "\nConsole: " + JSON.stringify(diagnostics.console) +
+      "\nFailed requests: " + JSON.stringify(diagnostics.failedRequests) +
+      "\nPage errors: " + JSON.stringify(diagnostics.pageErrors));
+  }
+  const status = await page.locator("#status").innerText();
+  if (!status.includes("PDF ready.")) {
+    throw new Error("PDF upload handler returned: " + status +
+      "\nConsole: " + JSON.stringify(diagnostics.console) +
+      "\nFailed requests: " + JSON.stringify(diagnostics.failedRequests) +
+      "\nPage errors: " + JSON.stringify(diagnostics.pageErrors));
+  }
   assert.equal((await page.locator("#pageLabel").innerText()).trim(), "Page 1 / 1");
   assert.equal(await page.locator("#canvasArea canvas").count(), 1);
   console.log("PASS: " + selector + " opened the picker and rendered a one-page PDF.");
@@ -50,8 +74,11 @@ async function uploadThroughButton(page, selector, pdfBuffer) {
 (async () => {
   const browser = await chromium.launch({ headless: true });
   const page = await browser.newPage();
-  const pageErrors = [];
-  page.on("pageerror", error => pageErrors.push(error.message));
+  page.on("pageerror", error => diagnostics.pageErrors.push(error.message));
+  page.on("console", message => {
+    if (message.type() === "error" || message.type() === "warning") diagnostics.console.push(message.type() + ": " + message.text());
+  });
+  page.on("requestfailed", request => diagnostics.failedRequests.push(request.url() + " :: " + (request.failure()?.errorText || "failed")));
 
   try {
     const url = "https://furqansarwar.github.io/pdfs-website/edit-pdf.html";
@@ -63,7 +90,7 @@ async function uploadThroughButton(page, selector, pdfBuffer) {
     await uploadThroughButton(page, "#chooseBtn", sample);
     await uploadThroughButton(page, "#openBtn", sample);
 
-    assert.deepEqual(pageErrors, [], "Browser JavaScript errors: " + pageErrors.join(" | "));
+    assert.deepEqual(diagnostics.pageErrors, [], "Browser JavaScript errors: " + diagnostics.pageErrors.join(" | "));
     console.log("PASS: all three PDF upload buttons work and PDF.js renders the test document.");
   } finally {
     await browser.close();
