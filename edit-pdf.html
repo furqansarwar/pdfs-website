@@ -95,7 +95,19 @@ const canvasArea=$("canvasArea");
 function setStatus(message){$("status").textContent=message}
 function openPicker(){$("fileInput").click()}
 
-$("fileInput").addEventListener("change",e=>{if(e.target.files[0])loadFile(e.target.files[0])});
+$("fileInput").addEventListener("change",async e=>{
+  const input=e.currentTarget, selected=input.files&&input.files[0];
+  if(!selected)return;
+  setStatus("Selected: "+selected.name+". Reading file…");
+  try{
+    if(typeof pdfjsLib==="undefined")throw new Error("PDF reader library did not load. Refresh the page and try again.");
+    await loadFile(selected);
+  }catch(err){
+    setStatus("Upload failed: "+(err&&err.message?err.message:"Unknown file error"));
+  }finally{
+    input.value="";
+  }
+});
 $("prevBtn").addEventListener("click",()=>renderPage(Math.max(1,pageNo-1)));
 $("nextBtn").addEventListener("click",()=>renderPage(Math.min(pdf.numPages,pageNo+1)));
 $("applyBtn").addEventListener("click",applyReplacement);
