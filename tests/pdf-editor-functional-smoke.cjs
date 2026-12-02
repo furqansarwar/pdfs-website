@@ -52,18 +52,6 @@ function makePdf() {
       return sel.toString();
     });
     assert.ok(selection.length > 0, "PDF text must be selectable");
-    await page.waitForTimeout(300);
-    const debugSelection = await page.evaluate(() => {
-      const s = window.getSelection();
-      const n = s?.anchorNode;
-      return { selected: s?.toString(), selectedText: document.querySelector("#selectedText")?.textContent,
-        anchorNode: n?.nodeName, anchorParent: n?.parentElement?.outerHTML?.slice(0, 300),
-        layer: n?.parentElement?.closest?.(".textLayer")?.className || null,
-        pageNo: typeof pageNo === "undefined" ? "undefined" : pageNo,
-        pageViewport: typeof pageViewport === "undefined" ? "undefined" : !!pageViewport };
-    });
-    console.log("DEBUG selection:", JSON.stringify(debugSelection));
-    if (errors.length) console.log("DEBUG browser errors:", JSON.stringify(errors));
     await page.waitForFunction(() => {
       const value = document.querySelector("#selectedText")?.textContent?.trim() || "";
       return value.length > 0 && value !== "Nothing selected yet" && !value.startsWith("Replacement added.");
@@ -76,11 +64,11 @@ function makePdf() {
     assert.ok(await page.locator(".mask").count() > 0, "selected PDF text should be covered for replacement");
     console.log("PASS: selectable PDF text and replacement preview.");
 
+    await page.locator("#editorTab").click();
     await page.locator("#undoTool").click();
     await page.waitForFunction(() => document.querySelectorAll(".mask").length === 0);
     console.log("PASS: undo removes the last text replacement.");
 
-    await page.locator("#editorTab").click();
     const beforeZoom = await page.locator(".page-wrap").evaluate(el => el.getBoundingClientRect().width);
     await page.locator("#zoomInTool").click();
     await page.waitForFunction(before => document.querySelector(".page-wrap")?.getBoundingClientRect().width > before, beforeZoom);
