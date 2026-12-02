@@ -34,5 +34,23 @@ jobs:
       - name: Install Chromium
         run: npx playwright install --with-deps chromium
 
+      - name: Wait for latest PDF editor deployment
+        shell: bash
+        run: |
+          url="https://furqansarwar.github.io/pdfs-website/edit-pdf.html"
+          for attempt in $(seq 1 36); do
+            curl -fsSL "${url}?upload-smoke=${GITHUB_SHA}" -o /tmp/pdf-editor-live.html || true
+            if grep -Fq 'const picker=event.currentTarget;' /tmp/pdf-editor-live.html &&
+               grep -Fq 'async function savePdf(){' /tmp/pdf-editor-live.html &&
+               ! grep -Fq 'async async function savePdf' /tmp/pdf-editor-live.html; then
+              echo "Published editor matches the fixed upload handler."
+              exit 0
+            fi
+            echo "Waiting for GitHub Pages deployment (${attempt}/36)..."
+            sleep 10
+          done
+          echo "The fixed editor version did not appear on the live site."
+          exit 1
+
       - name: Test live PDF upload buttons
         run: node tests/pdf-upload-smoke.cjs
