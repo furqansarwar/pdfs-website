@@ -142,11 +142,12 @@ document.querySelectorAll(".file-picker-label").forEach(label=>{
 });
 document.querySelectorAll(".file-picker-input").forEach(input=>{
   input.addEventListener("change",async event=>{
-    const selected=event.currentTarget.files&&event.currentTarget.files[0];
+    const picker=event.currentTarget;
+    const selected=picker.files&&picker.files[0];
     if(!selected)return;
     setStatus("Selected: "+selected.name+". Reading file…");
     try{await loadFile(selected);}
-    finally{event.currentTarget.value="";}
+    finally{picker.value="";}
   });
 });
 $("prevBtn").addEventListener("click",()=>renderPage(Math.max(1,pageNo-1)));
