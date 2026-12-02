@@ -38,7 +38,7 @@
 <div class="editor-tabs"><button class="active" id="rewriteTab">Rewrite existing text</button><button id="editorTab">PDF editor tools</button></div><div class="workspace">
 <section class="stage">
 <div class="toolbar">
-<button class="btn" id="openBtn">＋ Open PDF</button><input id="fileInput" type="file" accept="application/pdf,.pdf" hidden>
+<button type="button" class="btn" id="openBtn" onclick="document.getElementById(&quot;fileInput&quot;).click()">＋ Open PDF</button><input id="fileInput" type="file" accept="application/pdf,.pdf" hidden>
 <span class="filename" id="filename">No PDF opened</span>
 <div class="pages"><button class="btn" id="prevBtn" disabled>‹</button><span id="pageLabel">Page — / —</span><button class="btn" id="nextBtn" disabled>›</button></div>
 <button class="btn primary" id="saveBtn" disabled>Download PDF</button>
@@ -61,11 +61,11 @@
 <button class="btn" id="rotateTool">Rotate page</button><button class="btn" id="deletePageTool">Delete page</button><button class="btn" id="zoomOutTool">−</button><button class="btn" id="zoomInTool">＋</button>
 </div>
 <div class="tool-help" id="toolHelp">Select text on the page to replace existing letters or words. Choose another tool to add content.</div>
-<div class="canvas-area" id="canvasArea"><div class="empty"><div class="big">▤</div><strong>Open a PDF to get started</strong><p>Your document stays in this browser. Select existing text on the page to make a correction.</p><button class="btn primary" id="emptyOpen">Choose PDF</button></div></div>
+<div class="canvas-area" id="canvasArea"><div class="empty"><div class="big">▤</div><strong>Open a PDF to get started</strong><p>Your document stays in this browser. Select existing text on the page to make a correction.</p><button type="button" class="btn primary" id="emptyOpen" onclick="document.getElementById(&quot;fileInput&quot;).click()">Choose PDF</button></div></div>
 </section>
 <aside class="panel rewrite-panel" id="rewritePanel">
 <h2>Replace selected text</h2><p>Drag across the exact letters or words you want to change on the PDF page.</p>
-<div class="upload" id="dropZone"><div style="font-size:25px;color:#7658f2">⇧</div><strong>Open a PDF document</strong><span>PDF files only · processed locally</span><button class="btn" id="chooseBtn">Choose file</button></div>
+<div class="upload" id="dropZone"><div style="font-size:25px;color:#7658f2">⇧</div><strong>Open a PDF document</strong><span>PDF files only · processed locally</span><button type="button" class="btn" id="chooseBtn" onclick="document.getElementById(&quot;fileInput&quot;).click()">Choose file</button></div>
 <label class="field-label" for="selectedText">Selected text</label><div class="selected" id="selectedText">Nothing selected yet</div>
 <label class="field-label" for="replacement">Replace with</label><input class="field" id="replacement" type="text" placeholder="Type replacement text">
 <button class="btn primary" id="applyBtn" style="width:100%;margin-top:12px" disabled>Apply replacement</button>
