@@ -54,3 +54,6 @@ jobs:
 
       - name: Test live PDF upload buttons
         run: node tests/pdf-upload-smoke.cjs
+
+      - name: Test PDF editor features
+        run: node tests/pdf-editor-functional-smoke.cjs
