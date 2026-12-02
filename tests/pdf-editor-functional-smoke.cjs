@@ -52,6 +52,18 @@ function makePdf() {
       return sel.toString();
     });
     assert.ok(selection.length > 0, "PDF text must be selectable");
+    await page.waitForTimeout(300);
+    const debugSelection = await page.evaluate(() => {
+      const s = window.getSelection();
+      const n = s?.anchorNode;
+      return { selected: s?.toString(), selectedText: document.querySelector("#selectedText")?.textContent,
+        anchorNode: n?.nodeName, anchorParent: n?.parentElement?.outerHTML?.slice(0, 300),
+        layer: n?.parentElement?.closest?.(".textLayer")?.className || null,
+        pageNo: typeof pageNo === "undefined" ? "undefined" : pageNo,
+        pageViewport: typeof pageViewport === "undefined" ? "undefined" : !!pageViewport };
+    });
+    console.log("DEBUG selection:", JSON.stringify(debugSelection));
+    if (errors.length) console.log("DEBUG browser errors:", JSON.stringify(errors));
     await page.waitForFunction(() => {
       const value = document.querySelector("#selectedText")?.textContent?.trim() || "";
       return value.length > 0 && value !== "Nothing selected yet" && !value.startsWith("Replacement added.");
