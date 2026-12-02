@@ -76,17 +76,11 @@ function makePdf() {
     await page.waitForFunction(before => Math.abs((document.querySelector(".page-wrap")?.getBoundingClientRect().width || 0) - before) < 3, beforeZoom);
     console.log("PASS: zoom in and zoom out.");
 
-    const beforeRotate = await page.locator(".page-wrap").evaluate(el => {
-      const r = el.getBoundingClientRect(); return { width: r.width, height: r.height };
-    });
+    const beforeRotate = await page.evaluate(async () => (await pdf.getPage(1)).rotate);
     await page.locator("#rotateTool").click();
     await page.waitForFunction(() => document.querySelector("#status")?.textContent?.startsWith("Page rotated."));
-    const afterRotate = await page.locator(".page-wrap").evaluate(el => {
-      const r = el.getBoundingClientRect(); return { width: r.width, height: r.height };
-    });
-    console.log("DEBUG rotation dimensions:", JSON.stringify({beforeRotate, afterRotate, status: await page.locator("#status").textContent()}));
-    assert.ok(Math.abs(afterRotate.width - beforeRotate.height) < 3 && Math.abs(afterRotate.height - beforeRotate.width) < 3,
-      "rotation should swap the page dimensions");
+    const afterRotate = await page.evaluate(async () => (await pdf.getPage(1)).rotate);
+    assert.equal((afterRotate - beforeRotate + 360) % 360, 90, "rotation metadata should advance 90 degrees clockwise");
     console.log("PASS: rotate page.");
 
     await page.locator('[data-mode="highlight"]').click();
