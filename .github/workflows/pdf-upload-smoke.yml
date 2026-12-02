@@ -28,8 +28,8 @@ jobs:
       - name: Check PDF editor JavaScript syntax
         run: node tests/check-editor-syntax.cjs
 
-      - name: Install Playwright
-        run: npm install --no-save playwright
+      - name: Install browser test dependencies
+        run: npm install --no-save playwright jszip
 
       - name: Install Chromium
         run: npx playwright install --with-deps chromium
@@ -57,3 +57,6 @@ jobs:
 
       - name: Test PDF editor features
         run: node tests/pdf-editor-functional-smoke.cjs
+
+      - name: Test all PDF processing tools
+        run: node tests/pdf-tools-functional-smoke.cjs
