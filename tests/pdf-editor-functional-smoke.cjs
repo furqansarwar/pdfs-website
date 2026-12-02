@@ -28,6 +28,7 @@ function makePdf() {
   const page = await browser.newPage({ acceptDownloads: true });
   const errors = [];
   page.on("pageerror", e => errors.push(e.message));
+  page.on("console", msg => { if (msg.type() === "error") errors.push("console: " + msg.text()); });
   try {
     await page.goto("https://furqansarwar.github.io/pdfs-website/edit-pdf.html", { waitUntil: "domcontentloaded", timeout: 60000 });
     await page.locator("#emptyOpen").waitFor({ timeout: 30000 });
@@ -108,10 +109,11 @@ function makePdf() {
     await page.locator(".anno-text").filter({ hasText: "Editor test note" }).waitFor({ timeout: 10000 });
     console.log("PASS: add text annotation.");
 
-    const [download] = await Promise.all([
-      page.waitForEvent("download", { timeout: 20000 }),
-      page.locator("#saveBtn").click()
-    ]);
+    const downloadPromise = page.waitForEvent("download", { timeout: 20000 }).catch(async error => {
+      const status = await page.locator("#status").textContent().catch(() => "status unavailable");
+      throw new Error("PDF export did not download. Editor status: " + status + ". Browser errors: " + errors.join(" | ") + ". " + error.message);
+    });
+    const [download] = await Promise.all([downloadPromise, page.locator("#saveBtn").click()]);
     assert.match(download.suggestedFilename(), /-edited\.pdf$/);
     await page.waitForFunction(() => document.querySelector("#status")?.textContent?.includes("Edited PDF downloaded."));
     console.log("PASS: edited PDF downloads.");
