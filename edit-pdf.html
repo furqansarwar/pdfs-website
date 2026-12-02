@@ -226,7 +226,7 @@ async function renderPage(n){
  paintApplied(overlay,n);
  paintAnnotations(overlay,n);
  overlay.style.pointerEvents=toolMode==="select"?"none":"auto";
- overlay.onpointerdown=e=>startAnnotation(e,wrap,overlay,n);
+ wrap.addEventListener("pointerdown",e=>{if(toolMode!=="select"&&e.button===0)startAnnotation(e,wrap,overlay,n);});
  $("pageLabel").textContent="Page "+n+" / "+pdf.numPages;$("prevBtn").disabled=n<=1;$("nextBtn").disabled=n>=pdf.numPages;
 }
 function paintApplied(overlay,n){
@@ -364,7 +364,7 @@ $("shapeColor").addEventListener("input",updateToolPreview);$("shapeOpacity").ad
  if(mode!=="select"){pending=null;$("selectedText").textContent="Nothing selected yet";$("replacement").value="";$("applyBtn").disabled=true;window.getSelection()?.removeAllRanges();}
  document.querySelectorAll("[data-mode]").forEach(b=>b.classList.toggle("active",b.dataset.mode===mode));
  $("toolHelp").textContent=toolHelp[mode]||"Choose a tool.";
- const overlay=document.querySelector(".edit-overlay");if(overlay){overlay.style.pointerEvents=mode==="select"?"none":"auto";overlay.style.zIndex=mode==="select"?"":"4";overlay.style.touchAction=mode==="select"?"":"none";overlay.classList.toggle("tool-active",mode!=="select");}
+ const overlay=document.querySelector(".edit-overlay");if(overlay){overlay.style.pointerEvents=mode==="select"?"none":"auto";overlay.style.zIndex=mode==="select"?"":"10";overlay.style.position="absolute";overlay.style.touchAction=mode==="select"?"":"none";overlay.classList.toggle("tool-active",mode!=="select");}
  const titles={select:"Select / Rewrite",text:"Add text",highlight:"Highlight",draw:"Freehand drawing",whiteout:"Whiteout",rect:"Rectangle",ellipse:"Ellipse",line:"Line",note:"Add comment",signature:"Add signature"};
  const descriptions={select:"Select existing text directly on the PDF.",text:"Enter text below, press Place on PDF, then click where it should appear.",highlight:"Drag over the area you want to highlight.",draw:"Drag on the PDF page to draw freehand.",whiteout:"Drag over content to cover it.",rect:"Drag to draw a rectangle.",ellipse:"Drag to draw an ellipse.",line:"Drag to draw a line.",note:"Enter a comment, press Place on PDF, then click where it should appear.",signature:"Type your signature, press Place on PDF, then click where it should appear."};
  $("toolPanelTitle").textContent=titles[mode]||"PDF editing tools";$("toolPanelDescription").textContent=descriptions[mode]||"Choose a tool.";
@@ -414,7 +414,7 @@ function startAnnotation(e,wrap,layer,n){
   addAnnotation({...a,scale});paintAnnotations(layer,n);placementArmed=false;$("toolPanelStatus").textContent="Added to the page. You can place another item or download.";return;
  }
  e.preventDefault();dragState={type:toolMode,page:n,x,y,points:[{x,y}],layer,scale,pointerId:e.pointerId};
- try{layer.setPointerCapture(e.pointerId)}catch(_){}
+ try{wrap.setPointerCapture(e.pointerId)}catch(_){}
 }
 document.addEventListener("pointermove",e=>{
  if(!dragState||e.pointerId!==dragState.pointerId)return;
