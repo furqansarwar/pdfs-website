@@ -199,7 +199,9 @@ document.addEventListener("selectionchange",()=>{
  // Keep the stored PDF selection while the user focuses the replacement field.
  // Focusing an input collapses the browser selection but must not discard the edit target.
  if(!sel||sel.isCollapsed||!sel.toString().length){
-  if(document.activeElement===$("replacement"))return;
+  // Browsers may collapse the native selection after it has been captured.
+  // Keep the captured PDF coordinates until another non-empty selection replaces them.
+  if(pending)return;
   clearPendingSelection();return;
  }
  const anchor=closestTextLayer(sel.anchorNode),focus=closestTextLayer(sel.focusNode);
