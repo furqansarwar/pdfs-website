@@ -196,7 +196,12 @@ function clearPendingSelection(){
 }
 document.addEventListener("selectionchange",()=>{
  const sel=window.getSelection();
- if(!sel||sel.isCollapsed||!sel.toString().length){clearPendingSelection();return;}
+ // Keep the stored PDF selection while the user focuses the replacement field.
+ // Focusing an input collapses the browser selection but must not discard the edit target.
+ if(!sel||sel.isCollapsed||!sel.toString().length){
+  if(document.activeElement===$("replacement"))return;
+  clearPendingSelection();return;
+ }
  const anchor=closestTextLayer(sel.anchorNode),focus=closestTextLayer(sel.focusNode);
  if(!anchor||anchor!==focus||!anchor.isConnected){clearPendingSelection();return;}
  const wrap=anchor.parentElement,box=wrap.getBoundingClientRect(),selection=sel.getRangeAt(0);
