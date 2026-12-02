@@ -24,4 +24,3 @@ jobs:
             https://furqansarwar.github.io/pdfs-website/contact.html
           runs: 3
           uploadArtifacts: true
-          temporaryPublicStorage: true
