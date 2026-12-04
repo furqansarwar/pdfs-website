@@ -77,13 +77,30 @@ h1{letter-spacing:-1.25px}.sub{font-size:13.5px}
 @media(max-width:900px){.workspace{gap:13px}.panel{border-radius:14px}.canvas-area{background-size:15px 15px}}
 @media(max-width:520px){main{padding-top:20px}.heading{margin-bottom:18px}.editor-tabs{width:100%;display:grid;grid-template-columns:1fr 1fr}.editor-tabs button{padding:10px 7px}.toolbar{gap:7px}.toolbar .btn{padding:8px 10px}.pages{margin-left:auto}.panel{padding:15px}.canvas-area{background-size:13px 13px}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{scroll-behavior:auto!important;transition:none!important;animation:none!important}}
+
+/* Simplified, consistent editor layout */
+.heading{margin-bottom:20px}.heading .sub{max-width:620px}
+.editor-tabs{margin-bottom:16px}
+.workspace{grid-template-columns:minmax(0,1fr) 285px;gap:16px}
+.stage,.panel{border-radius:14px;box-shadow:0 8px 26px rgba(28,36,68,.045)}
+.toolbar{gap:8px;min-height:58px;padding:10px 12px}.toolbar .btn{padding:8px 10px}
+.toolstrip{display:flex;flex-wrap:wrap;align-items:stretch;gap:8px;overflow:visible;padding:12px;background:#fbfaff}
+.tool-group{display:flex;align-items:center;flex-wrap:wrap;gap:5px;padding:5px 7px;border:1px solid #eceaf5;border-radius:10px;background:#fff}
+.tool-group-label{width:100%;font-size:8px;line-height:1;letter-spacing:1px;font-weight:800;color:#9299aa;padding:1px 4px 3px}
+.toolstrip .btn{padding:7px 9px;font-size:11px;border-radius:7px;white-space:nowrap}.toolstrip .btn.active{background:#eeeaff;color:#563cc9;border-color:#c9bfff}
+.tool-sep{display:none}.panel{padding:16px}.panel h2{font-size:14px}.panel p{margin-bottom:12px}
+.upload{padding:17px 12px;margin-bottom:12px}.upload strong{margin:6px 0 3px}
+.field-label{margin:12px 0 6px;font-size:10px;letter-spacing:.35px}.selected{min-height:40px}.field{padding:10px 11px}#applyBtn{min-height:42px}
+.notice{margin-top:12px;padding:9px 10px;font-size:10px}.hint{margin-top:10px}.canvas-area{background:#f0f1f6}
+@media(max-width:1050px){.workspace{grid-template-columns:1fr}.panel{position:static;order:-1}.toolstrip{gap:6px}.tool-group{flex:1 1 220px}}
+@media(max-width:600px){main{padding:16px 9px 28px}.heading{margin-bottom:16px}.editor-tabs{width:100%;display:flex}.editor-tabs button{flex:1;padding:10px 9px}.toolbar{gap:6px}.filename{order:5;width:100%}.tool-group{flex:1 1 100%}.toolstrip .btn{flex:1 1 auto}.canvas-area{height:60vh;min-height:380px;padding:10px}.panel{padding:13px}}
 </style>
 </head>
 <body>
 <header class="top"><a class="brand" href="./"><span class="mark">P</span>PDFS <span style="font-weight:500;color:#8a91a3">Online</span></a><a class="back" href="./">← All PDF Tools</a></header>
 <main>
-<section class="heading"><div class="eyebrow">PDF editor</div><h1>Edit existing text in your PDF</h1><p class="sub">Select letters or words directly on the page, enter the replacement and download a corrected copy.</p></section>
-<div class="editor-tabs"><button class="active" id="rewriteTab">Rewrite existing text</button><button id="editorTab">PDF editor tools</button></div><div class="workspace">
+<section class="heading"><div class="eyebrow">PDF EDITOR</div><h1>Edit your PDF</h1><p class="sub">Make text corrections, add annotations, and download your edited document. Your file stays on your device.</p></section>
+<div class="editor-tabs" aria-label="Editor mode"><button class="active" id="rewriteTab">Edit text</button><button id="editorTab">Annotate &amp; tools</button></div><div class="workspace">
 <section class="stage">
 <div class="toolbar">
 <label class="btn file-picker-label" id="openBtn">＋ Open PDF<input class="file-picker-input" id="fileInput" type="file" accept="application/pdf,.pdf" aria-label="Open PDF"></label>
@@ -93,32 +110,22 @@ h1{letter-spacing:-1.25px}.sub{font-size:13.5px}
 </div>
 
 <div class="toolstrip hidden" id="editorTools" aria-label="PDF editing tools">
-<button class="btn active" data-mode="select">Select / Rewrite</button>
-<button class="btn" data-mode="text">Add text</button>
-<button class="btn" data-mode="highlight">Highlight</button>
-<button class="btn" data-mode="draw">Freehand</button>
-<button class="btn" data-mode="whiteout">Whiteout</button>
-<button class="btn" data-mode="rect">Rectangle</button>
-<button class="btn" data-mode="ellipse">Ellipse</button>
-<button class="btn" data-mode="line">Line</button>
-<button class="btn" data-mode="note">Comment</button>
-<button class="btn" data-mode="signature">Signature</button>
-<button class="btn" id="imageTool">Insert image</button><input id="imageInput" type="file" accept="image/png,image/jpeg" hidden>
-<span class="tool-sep"></span>
-<button class="btn" id="undoTool" disabled>Undo</button>
-<button class="btn" id="rotateTool">Rotate page</button><button class="btn" id="deletePageTool">Delete page</button><button class="btn" id="zoomOutTool">−</button><button class="btn" id="zoomInTool">＋</button>
+<div class="tool-group"><span class="tool-group-label">SELECT</span><button class="btn active" data-mode="select">Select text</button></div>
+<div class="tool-group"><span class="tool-group-label">ADD</span><button class="btn" data-mode="text">Text</button><button class="btn" data-mode="note">Comment</button><button class="btn" data-mode="signature">Signature</button><button class="btn" id="imageTool">Image</button><input id="imageInput" type="file" accept="image/png,image/jpeg" hidden></div>
+<div class="tool-group"><span class="tool-group-label">MARK UP</span><button class="btn" data-mode="highlight">Highlight</button><button class="btn" data-mode="draw">Draw</button><button class="btn" data-mode="whiteout">Erase area</button><button class="btn" data-mode="rect">Rectangle</button><button class="btn" data-mode="ellipse">Circle</button><button class="btn" data-mode="line">Line</button></div>
+<div class="tool-group"><span class="tool-group-label">PAGE</span><button class="btn" id="undoTool" disabled>Undo</button><button class="btn" id="rotateTool">Rotate</button><button class="btn" id="deletePageTool">Delete page</button><button class="btn" id="zoomOutTool">−</button><button class="btn" id="zoomInTool">＋</button></div>
 </div>
-<div class="tool-help" id="toolHelp">Select text on the page to replace existing letters or words. Choose another tool to add content.</div>
+<div class="tool-help" id="toolHelp">Choose a tool above, then click or drag on the PDF page. Use Edit text to replace existing words.</div>
 <div class="canvas-area" id="canvasArea"><div class="empty"><div class="big">▤</div><strong>Open a PDF to get started</strong><p>Your document stays in this browser. Select existing text on the page to make a correction.</p><label class="btn primary file-picker-label" id="emptyOpen">Choose PDF<input class="file-picker-input" id="emptyFileInput" type="file" accept="application/pdf,.pdf" aria-label="Choose PDF"></label></div></div>
 </section>
 <aside class="panel rewrite-panel" id="rewritePanel">
-<h2>Replace selected text</h2><p>Drag across the exact letters or words you want to change on the PDF page.</p>
-<div class="upload" id="dropZone"><div style="font-size:25px;color:#7658f2">⇧</div><strong>Open a PDF document</strong><span>PDF files only · processed locally</span><label class="btn file-picker-label" id="chooseBtn">Choose file<input class="file-picker-input" id="panelFileInput" type="file" accept="application/pdf,.pdf" aria-label="Choose PDF file"></label></div>
-<label class="field-label" for="selectedText">Selected text</label><div class="selected" id="selectedText">Nothing selected yet</div>
-<label class="field-label" for="replacement">Replace with</label><input class="field" id="replacement" type="text" placeholder="Type replacement text">
+<h2>Replace text</h2><p>Select a word or line in the PDF, then enter the corrected text below.</p>
+<div class="upload" id="dropZone"><div style="font-size:25px;color:#7658f2">↑</div><strong>Start by opening a PDF</strong><span>PDF only · stays on your device</span><label class="btn file-picker-label" id="chooseBtn">Choose file<input class="file-picker-input" id="panelFileInput" type="file" accept="application/pdf,.pdf" aria-label="Choose PDF file"></label></div>
+<label class="field-label" for="selectedText">SELECTED TEXT</label><div class="selected" id="selectedText">Nothing selected yet</div>
+<label class="field-label" for="replacement">REPLACE WITH</label><input class="field" id="replacement" type="text" placeholder="Type replacement text">
 <button class="btn primary" id="applyBtn" style="width:100%;margin-top:12px" disabled>Apply replacement</button>
-<div class="hint">Tip: select text on the PDF page first. You can make multiple corrections before downloading.</div>
-<div class="notice"><strong>Important:</strong> This editor covers the selected area with white and redraws replacement text. Best results are on white or light, plain backgrounds. Font matching and complex layouts may vary; scanned PDFs need OCR first.</div>
+<div class="hint">Select text on the page, type the correction, then choose Apply replacement. You can make several edits before downloading.</div>
+<div class="notice"><strong>Note:</strong> Text replacement covers the selected area and redraws the new text. Results are best on plain, light backgrounds. Scanned PDFs need OCR first.</div>
 <div class="status" id="status" role="status">Ready.</div>
 </aside>
 <aside class="panel tool-panel hidden" id="toolPanel">
