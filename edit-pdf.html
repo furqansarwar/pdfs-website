@@ -95,10 +95,13 @@ h1{letter-spacing:-1.25px}.sub{font-size:13.5px}
 @media(max-width:1050px){.workspace{grid-template-columns:1fr}.panel{position:static;order:-1}.toolstrip{gap:6px}.tool-group{flex:1 1 220px}}
 @media(max-width:600px){main{padding:16px 9px 28px}.heading{margin-bottom:16px}.editor-tabs{width:100%;display:flex}.editor-tabs button{flex:1;padding:10px 9px}.toolbar{gap:6px}.filename{order:5;width:100%}.tool-group{flex:1 1 100%}.toolstrip .btn{flex:1 1 auto}.canvas-area{height:60vh;min-height:380px;padding:10px}.panel{padding:13px}}
 
-/* Crosshair cursor makes precise character selection obvious */
-.textLayer,.textLayer span,.textLayer br{cursor:crosshair!important;user-select:text!important;-webkit-user-select:text!important}
-.textLayer span{pointer-events:auto!important}
-.textLayer ::selection{background:rgba(104,75,226,.38)!important;color:transparent!important;-webkit-text-fill-color:transparent!important}
+/* Easy, precise native text selection on PDF.js text layer */
+.textLayer{z-index:2;pointer-events:auto!important;user-select:text!important;-webkit-user-select:text!important;cursor:text!important;touch-action:auto!important}
+.textLayer span,.textLayer br{cursor:text!important;pointer-events:auto!important;user-select:text!important;-webkit-user-select:text!important}
+.edit-overlay{z-index:3}
+.textLayer ::selection{background:rgba(104,75,226,.42)!important;color:transparent!important;-webkit-text-fill-color:transparent!important}
+#toolHelp{user-select:none}
+
 </style>
 </head>
 <body>
@@ -120,7 +123,7 @@ h1{letter-spacing:-1.25px}.sub{font-size:13.5px}
 <div class="tool-group"><span class="tool-group-label">MARK UP</span><button class="btn" data-mode="highlight">Highlight</button><button class="btn" data-mode="draw">Draw</button><button class="btn" data-mode="whiteout">Erase area</button><button class="btn" data-mode="rect">Rectangle</button><button class="btn" data-mode="ellipse">Circle</button><button class="btn" data-mode="line">Line</button></div>
 <div class="tool-group"><span class="tool-group-label">PAGE</span><button class="btn" id="undoTool" disabled>Undo</button><button class="btn" id="rotateTool">Rotate</button><button class="btn" id="deletePageTool">Delete page</button><button class="btn" id="zoomOutTool">−</button><button class="btn" id="zoomInTool">＋</button></div>
 </div>
-<div class="tool-help" id="toolHelp">Choose a tool above, then click or drag on the PDF page. Use Edit text to replace existing words.</div>
+<div class="tool-help" id="toolHelp">Move the I-beam cursor over a letter, then click and drag across the exact letters to select them. Type the replacement on the right.</div>
 <div class="canvas-area" id="canvasArea"><div class="empty"><div class="big">▤</div><strong>Open a PDF to get started</strong><p>Your document stays in this browser. Select existing text on the page to make a correction.</p><label class="btn primary file-picker-label" id="emptyOpen">Choose PDF<input class="file-picker-input" id="emptyFileInput" type="file" accept="application/pdf,.pdf" aria-label="Choose PDF"></label></div></div>
 </section>
 <aside class="panel rewrite-panel" id="rewritePanel">
