@@ -94,6 +94,11 @@ h1{letter-spacing:-1.25px}.sub{font-size:13.5px}
 .notice{margin-top:12px;padding:9px 10px;font-size:10px}.hint{margin-top:10px}.canvas-area{background:#f0f1f6}
 @media(max-width:1050px){.workspace{grid-template-columns:1fr}.panel{position:static;order:-1}.toolstrip{gap:6px}.tool-group{flex:1 1 220px}}
 @media(max-width:600px){main{padding:16px 9px 28px}.heading{margin-bottom:16px}.editor-tabs{width:100%;display:flex}.editor-tabs button{flex:1;padding:10px 9px}.toolbar{gap:6px}.filename{order:5;width:100%}.tool-group{flex:1 1 100%}.toolstrip .btn{flex:1 1 auto}.canvas-area{height:60vh;min-height:380px;padding:10px}.panel{padding:13px}}
+
+/* Crosshair cursor makes precise character selection obvious */
+.textLayer,.textLayer span,.textLayer br{cursor:crosshair!important;user-select:text!important;-webkit-user-select:text!important}
+.textLayer span{pointer-events:auto!important}
+.textLayer ::selection{background:rgba(104,75,226,.38)!important;color:transparent!important;-webkit-text-fill-color:transparent!important}
 </style>
 </head>
 <body>
