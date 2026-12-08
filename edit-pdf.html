@@ -153,20 +153,6 @@ h1{letter-spacing:-1.25px}.sub{font-size:13.5px}
 </div>
 </main>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js">
-// Keyboard shortcuts: never hijack typing inside form fields.
-document.addEventListener("keydown",event=>{
- const target=event.target;
- const typing=target instanceof HTMLElement && (target.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName));
- if(typing||event.isComposing)return;
- const mod=event.ctrlKey||event.metaKey;
- if(mod&&event.key.toLowerCase()==="z"&&!event.shiftKey){
-  if(!$("undoTool").disabled){event.preventDefault();$("undoTool").click();}
- }else if(mod&&event.key.toLowerCase()==="s"){
-  event.preventDefault();if(!$("saveBtn").disabled)$("saveBtn").click();
- }else if(event.key==="Escape"){
-  if(window.getSelection()?.toString()){window.getSelection().removeAllRanges();clearPendingSelection();}
- }
-});
 </script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf-lib/1.17.1/pdf-lib.min.js"></script>
 <script>
@@ -501,6 +487,21 @@ $("deletePageTool").addEventListener("click",async()=>{
 
 const dz=$("dropZone");dz.addEventListener("dragover",e=>{e.preventDefault();dz.style.borderColor="#7658f2"});dz.addEventListener("dragleave",()=>dz.style.borderColor="");dz.addEventListener("drop",e=>{e.preventDefault();dz.style.borderColor="";const f=e.dataTransfer.files[0];if(f)loadFile(f)});
 })();
+
+// Keyboard shortcuts: never hijack typing inside form fields.
+document.addEventListener("keydown",event=>{
+ const target=event.target;
+ const typing=target instanceof HTMLElement && (target.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName));
+ if(typing||event.isComposing)return;
+ const mod=event.ctrlKey||event.metaKey;
+ if(mod&&event.key.toLowerCase()==="z"&&!event.shiftKey){
+  if(!$("undoTool").disabled){event.preventDefault();$("undoTool").click();}
+ }else if(mod&&event.key.toLowerCase()==="s"){
+  event.preventDefault();if(!$("saveBtn").disabled)$("saveBtn").click();
+ }else if(event.key==="Escape"){
+  if(window.getSelection()?.toString()){window.getSelection().removeAllRanges();clearPendingSelection();}
+ }
+});
 </script>
 </body>
 </html>
