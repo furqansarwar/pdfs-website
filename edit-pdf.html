@@ -102,6 +102,11 @@ h1{letter-spacing:-1.25px}.sub{font-size:13.5px}
 .textLayer ::selection{background:rgba(104,75,226,.42)!important;color:transparent!important;-webkit-text-fill-color:transparent!important}
 #toolHelp{user-select:none}
 
+
+/* Small productivity details for desktop editor users */
+.shortcut-hint{display:flex;flex-wrap:wrap;gap:6px 12px;margin-top:12px;color:#7d8497;font-size:10px}
+.shortcut-hint span{display:inline-flex;align-items:center;gap:4px}
+.shortcut-hint kbd{font:600 9px inherit;padding:2px 5px;border:1px solid #deddea;border-bottom-width:2px;border-radius:4px;background:#faf9ff;color:#50566b}
 </style>
 </head>
 <body>
@@ -133,6 +138,7 @@ h1{letter-spacing:-1.25px}.sub{font-size:13.5px}
 <label class="field-label" for="replacement">REPLACE WITH</label><input class="field" id="replacement" type="text" placeholder="Type replacement text">
 <button class="btn primary" id="applyBtn" style="width:100%;margin-top:12px" disabled>Apply replacement</button>
 <div class="hint">Select text on the page, type the correction, then choose Apply replacement. You can make several edits before downloading.</div>
+<div class="shortcut-hint" aria-label="Keyboard shortcuts"><span><kbd>Ctrl</kbd> + <kbd>Z</kbd> Undo</span><span><kbd>Ctrl</kbd> + <kbd>S</kbd> Download</span><span><kbd>Esc</kbd> Clear selection</span></div>
 <div class="notice"><strong>Note:</strong> Text replacement covers the selected area and redraws the new text. Results are best on plain, light backgrounds. Scanned PDFs need OCR first.</div>
 <div class="status" id="status" role="status">Ready.</div>
 </aside>
@@ -146,7 +152,22 @@ h1{letter-spacing:-1.25px}.sub{font-size:13.5px}
 </aside>
 </div>
 </main>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js">
+// Keyboard shortcuts: never hijack typing inside form fields.
+document.addEventListener("keydown",event=>{
+ const target=event.target;
+ const typing=target instanceof HTMLElement && (target.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName));
+ if(typing||event.isComposing)return;
+ const mod=event.ctrlKey||event.metaKey;
+ if(mod&&event.key.toLowerCase()==="z"&&!event.shiftKey){
+  if(!$("undoTool").disabled){event.preventDefault();$("undoTool").click();}
+ }else if(mod&&event.key.toLowerCase()==="s"){
+  event.preventDefault();if(!$("saveBtn").disabled)$("saveBtn").click();
+ }else if(event.key==="Escape"){
+  if(window.getSelection()?.toString()){window.getSelection().removeAllRanges();clearPendingSelection();}
+ }
+});
+</script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf-lib/1.17.1/pdf-lib.min.js"></script>
 <script>
 (() => {
