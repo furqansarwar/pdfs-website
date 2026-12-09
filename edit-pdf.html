@@ -88,7 +88,7 @@ h1{letter-spacing:-1.25px}.sub{font-size:13.5px}
 .tool-group{display:flex;align-items:center;flex-wrap:wrap;gap:5px;padding:5px 7px;border:1px solid #eceaf5;border-radius:10px;background:#fff}
 .tool-group-label{width:100%;font-size:8px;line-height:1;letter-spacing:1px;font-weight:800;color:#9299aa;padding:1px 4px 3px}
 .toolstrip .btn{padding:7px 9px;font-size:11px;border-radius:7px;white-space:nowrap}.toolstrip .btn.active{background:#eeeaff;color:#563cc9;border-color:#c9bfff}
-.tool-sep{display:none}.panel{padding:16px}.panel h2{font-size:14px}.panel p{margin-bottom:12px}
+.tool-sep{display:none}.zoom-level{font-size:10px;font-weight:800;color:#66708a;min-width:34px;text-align:center;padding:5px 4px;border:1px solid #eceef5;border-radius:7px;background:#fff}.panel{padding:16px}.panel h2{font-size:14px}.panel p{margin-bottom:12px}
 .upload{padding:17px 12px;margin-bottom:12px}.upload strong{margin:6px 0 3px}
 .field-label{margin:12px 0 6px;font-size:10px;letter-spacing:.35px}.selected{min-height:40px}.field{padding:10px 11px}#applyBtn{min-height:42px}
 .notice{margin-top:12px;padding:9px 10px;font-size:10px}.hint{margin-top:10px}.canvas-area{background:#f0f1f6}
@@ -135,6 +135,10 @@ main{max-width:1380px;padding:24px 18px 36px}
 body.editor-loaded #dropZone{display:none}
 @media(max-width:1050px){.workspace{grid-template-columns:minmax(0,1fr)}.panel{position:static;order:-1}.canvas-area{height:62vh;min-height:420px}}
 @media(max-width:600px){main{padding:17px 10px 28px}.heading{text-align:left;margin-bottom:15px}.editor-tabs{width:100%;display:flex}.editor-tabs button{flex:1;padding:9px 8px}.toolbar{gap:6px}.toolbar .btn{padding:8px}.pages{margin-left:auto}.toolstrip{flex-wrap:nowrap;overflow-x:auto}.tool-group{flex:none}.canvas-area{height:58vh;min-height:360px;padding:10px}.panel{padding:13px}}
+
+/* Zoom controls */
+.zoom-level{font-size:10px;font-weight:800;color:#66708a;min-width:36px;text-align:center;padding:6px 4px;border:1px solid #eceef5;border-radius:7px;background:#fff}
+#fitWidthTool{white-space:nowrap}
 </style>
 </head>
 <body>
@@ -154,7 +158,7 @@ body.editor-loaded #dropZone{display:none}
 <div class="tool-group"><span class="tool-group-label">SELECT</span><button class="btn active" data-mode="select">Select text</button></div>
 <div class="tool-group"><span class="tool-group-label">ADD</span><button class="btn" data-mode="text">Text</button><button class="btn" data-mode="note">Comment</button><button class="btn" data-mode="signature">Signature</button><button class="btn" id="imageTool">Image</button><input id="imageInput" type="file" accept="image/png,image/jpeg" hidden></div>
 <div class="tool-group"><span class="tool-group-label">MARK UP</span><button class="btn" data-mode="highlight">Highlight</button><button class="btn" data-mode="draw">Draw</button><button class="btn" data-mode="whiteout">Erase area</button><button class="btn" data-mode="rect">Rectangle</button><button class="btn" data-mode="ellipse">Circle</button><button class="btn" data-mode="line">Line</button></div>
-<div class="tool-group"><span class="tool-group-label">PAGE</span><button class="btn" id="undoTool" disabled>Undo</button><button class="btn" id="rotateTool">Rotate</button><button class="btn" id="deletePageTool">Delete page</button><button class="btn" id="zoomOutTool">−</button><button class="btn" id="zoomInTool">＋</button></div>
+<div class="tool-group"><span class="tool-group-label">PAGE</span><button class="btn" id="undoTool" disabled>Undo</button><button class="btn" id="rotateTool">Rotate</button><button class="btn" id="deletePageTool">Delete page</button><button class="btn" id="zoomOutTool" title="Zoom out">−</button><span id="zoomLevel" class="zoom-level" aria-live="polite">100%</span><button class="btn" id="zoomInTool" title="Zoom in">＋</button><button class="btn" id="fitWidthTool" title="Fit page to available width">Fit width</button></div>
 </div>
 <div class="tool-help" id="toolHelp">Move the I-beam cursor over a letter, then click and drag across the exact letters to select them. Type the replacement on the right.</div>
 <div class="canvas-area" id="canvasArea"><div class="empty"><div class="big">▤</div><strong>Open a PDF to get started</strong><p>Your document stays in this browser. Select existing text on the page to make a correction.</p><label class="btn primary file-picker-label" id="emptyOpen">Choose PDF<input class="file-picker-input" id="emptyFileInput" type="file" accept="application/pdf,.pdf" aria-label="Choose PDF"></label></div></div>
@@ -277,7 +281,7 @@ async function renderPage(n){
  paintAnnotations(overlay,n);
  overlay.style.pointerEvents=toolMode==="select"?"none":"auto";
  wrap.addEventListener("pointerdown",e=>{if(toolMode!=="select"&&e.button===0)startAnnotation(e,wrap,overlay,n);});
- $("pageLabel").textContent="Page "+n+" / "+pdf.numPages;$("prevBtn").disabled=n<=1;$("nextBtn").disabled=n>=pdf.numPages;
+ $("zoomLevel").textContent=Math.round(scale/1.35*100)+"%";$("pageLabel").textContent="Page "+n+" / "+pdf.numPages;$("prevBtn").disabled=n<=1;$("nextBtn").disabled=n>=pdf.numPages;
 }
 function paintApplied(overlay,n){
  edits.filter(e=>e.page===n).forEach(e=>{
@@ -490,6 +494,11 @@ $("undoTool").addEventListener("click",()=>{
  renderPage(pageNo);$("saveBtn").disabled=!(documentChanged||edits.length||annotations.length);$("undoTool").disabled=!history.length;setStatus("Last change undone.");$("toolPanelStatus").textContent="Last change undone.";
 });
 $("zoomInTool").onclick=()=>{if(!pdf){showUtilityPanel("Zoom in","Increase PDF magnification.","Open a PDF before zooming.");setStatus("Open a PDF before zooming.");return;}scale=Math.min(2.5,scale*1.15);showUtilityPanel("Zoom in","Increase PDF magnification.","Zoom level: "+Math.round(scale/1.35*100)+"%.");renderPage(pageNo);};
+$("fitWidthTool").addEventListener("click",async()=>{
+ if(!pdf){setStatus("Open a PDF before fitting the page.");return;}
+ try{const page=await pdf.getPage(pageNo);const base=page.getViewport({scale:1});const available=Math.max(240,canvasArea.clientWidth-44);scale=Math.max(.45,Math.min(3,available/base.width));await renderPage(pageNo);setStatus("Page fitted to available width.");}
+ catch(err){setStatus(err.message||"Could not fit page to width.");}
+});
 $("zoomOutTool").onclick=()=>{if(!pdf){showUtilityPanel("Zoom out","Decrease PDF magnification.","Open a PDF before zooming.");setStatus("Open a PDF before zooming.");return;}scale=Math.max(.6,scale/1.15);showUtilityPanel("Zoom out","Decrease PDF magnification.","Zoom level: "+Math.round(scale/1.35*100)+"%.");renderPage(pageNo);};
 $("imageTool").onclick=()=>{showUtilityPanel("Insert image","Choose a PNG or JPG image, then click the PDF page to place it.","Select an image file to continue.");if(!pdf){setStatus("Open a PDF before inserting an image.");return;}$("imageInput").click();};
 $("imageInput").onchange=async e=>{
