@@ -56,7 +56,7 @@ async function makeDocx() {
   }
 
   try {
-    await page.goto("https://furqansarwar.github.io/pdfs-website/", { waitUntil: "domcontentloaded", timeout: 60000 });
+    await page.goto(process.env.BASE_URL || "https://furqansarwar.github.io/pdfs-website/", { waitUntil: "domcontentloaded", timeout: 60000 });
     await page.locator('[data-tool="merge"]').waitFor({ timeout: 30000 });
 
     await runTool("merge", [
