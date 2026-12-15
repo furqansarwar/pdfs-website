@@ -87,7 +87,11 @@ async function uploadThroughButton(page, selector, pdfBuffer) {
 
     const sample = createOnePagePdf();
     await uploadThroughButton(page, "#emptyOpen", sample);
+    await page.reload({ waitUntil: "domcontentloaded" });
+    await page.locator("#emptyOpen").waitFor({ timeout: 30000 });
     await uploadThroughButton(page, "#chooseBtn", sample);
+    await page.reload({ waitUntil: "domcontentloaded" });
+    await page.locator("#emptyOpen").waitFor({ timeout: 30000 });
     await uploadThroughButton(page, "#openBtn", sample);
 
     assert.deepEqual(diagnostics.pageErrors, [], "Browser JavaScript errors: " + diagnostics.pageErrors.join(" | "));
