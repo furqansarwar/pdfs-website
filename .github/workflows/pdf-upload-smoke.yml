@@ -56,6 +56,7 @@ jobs:
 
       # Legacy live-site deployment check retained for main-branch pushes.
       - name: Wait for latest PDF editor deployment
+        if: github.event_name == 'push'
         shell: bash
         run: |
           url="https://furqansarwar.github.io/pdfs-website/edit-pdf.html"
