@@ -1,6 +1,12 @@
 name: PDF Upload Browser Test
 
 on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'edit-pdf.html'
+      - 'tests/**'
+      - '.github/workflows/pdf-upload-smoke.yml'
   push:
     branches: [main]
     paths:
@@ -34,6 +40,21 @@ jobs:
       - name: Install Chromium
         run: npx playwright install --with-deps chromium
 
+      - name: Start local website server
+        run: npx --yes http-server . -p 4173 -s > /tmp/pdf-site.log 2>&1 &
+
+      - name: Wait for local website server
+        run: npx --yes wait-on http://127.0.0.1:4173/edit-pdf.html
+
+      - name: Run PDF browser tests against PR code
+        env:
+          BASE_URL: http://127.0.0.1:4173/
+        run: |
+          node tests/pdf-upload-smoke.cjs
+          node tests/pdf-editor-functional-smoke.cjs
+          node tests/pdf-tools-functional-smoke.cjs
+
+      # Legacy live-site deployment check retained for main-branch pushes.
       - name: Wait for latest PDF editor deployment
         shell: bash
         run: |
@@ -53,10 +74,13 @@ jobs:
           exit 1
 
       - name: Test live PDF upload buttons
+        if: github.event_name == 'push'
         run: node tests/pdf-upload-smoke.cjs
 
       - name: Test PDF editor features
+        if: github.event_name == 'push'
         run: node tests/pdf-editor-functional-smoke.cjs
 
       - name: Test all PDF processing tools
+        if: github.event_name == 'push'
         run: node tests/pdf-tools-functional-smoke.cjs
