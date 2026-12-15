@@ -81,13 +81,17 @@ async function uploadThroughButton(page, selector, pdfBuffer) {
   page.on("requestfailed", request => diagnostics.failedRequests.push(request.url() + " :: " + (request.failure()?.errorText || "failed")));
 
   try {
-    const url = "https://furqansarwar.github.io/pdfs-website/edit-pdf.html";
+    const url = (process.env.BASE_URL || "https://furqansarwar.github.io/pdfs-website/") + "edit-pdf.html";
     await page.goto(url, { waitUntil: "domcontentloaded", timeout: 60000 });
     await page.locator("#emptyOpen").waitFor({ timeout: 30000 });
 
     const sample = createOnePagePdf();
     await uploadThroughButton(page, "#emptyOpen", sample);
+    await page.reload({ waitUntil: "domcontentloaded" });
+    await page.locator("#emptyOpen").waitFor({ timeout: 30000 });
     await uploadThroughButton(page, "#chooseBtn", sample);
+    await page.reload({ waitUntil: "domcontentloaded" });
+    await page.locator("#emptyOpen").waitFor({ timeout: 30000 });
     await uploadThroughButton(page, "#openBtn", sample);
 
     assert.deepEqual(diagnostics.pageErrors, [], "Browser JavaScript errors: " + diagnostics.pageErrors.join(" | "));

@@ -96,8 +96,8 @@ h1{letter-spacing:-1.25px}.sub{font-size:13.5px}
 @media(max-width:600px){main{padding:16px 9px 28px}.heading{margin-bottom:16px}.editor-tabs{width:100%;display:flex}.editor-tabs button{flex:1;padding:10px 9px}.toolbar{gap:6px}.filename{order:5;width:100%}.tool-group{flex:1 1 100%}.toolstrip .btn{flex:1 1 auto}.canvas-area{height:60vh;min-height:380px;padding:10px}.panel{padding:13px}}
 
 /* Easy, precise native text selection on PDF.js text layer */
-.textLayer{z-index:2;pointer-events:auto!important;user-select:text!important;-webkit-user-select:text!important;cursor:text!important;touch-action:auto!important}
-.textLayer span,.textLayer br{cursor:text!important;pointer-events:auto!important;user-select:text!important;-webkit-user-select:text!important}
+.textLayer{z-index:2;pointer-events:auto!important;user-select:text!important;-webkit-user-select:text!important;cursor:crosshair!important;touch-action:auto!important}
+.textLayer span,.textLayer br{cursor:crosshair!important;pointer-events:auto!important;user-select:text!important;-webkit-user-select:text!important}
 .edit-overlay{z-index:3}
 .textLayer ::selection{background:rgba(104,75,226,.42)!important;color:transparent!important;-webkit-text-fill-color:transparent!important}
 #toolHelp{user-select:none}
@@ -307,7 +307,7 @@ document.addEventListener("selectionchange",()=>{
   clearPendingSelection();return;
  }
  const anchor=closestTextLayer(sel.anchorNode),focus=closestTextLayer(sel.focusNode);
- if(!anchor||anchor!==focus||!anchor.isConnected){clearPendingSelection();return;}
+ if(!anchor||anchor!==focus||!anchor.isConnected){const active=document.activeElement;const editingReplacement=active===$("replacement")||active===$("applyBtn")||!!active?.closest?.("#rewritePanel");if(pending&&editingReplacement)return;clearPendingSelection();return;}
  const wrap=anchor.parentElement,box=wrap.getBoundingClientRect(),selection=sel.getRangeAt(0);
  // The browser returns rectangles for the exact highlighted text range,
  // including a single selected character inside a PDF.js text span.

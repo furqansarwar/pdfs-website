@@ -30,7 +30,7 @@ function makePdf() {
   page.on("pageerror", e => errors.push(e.message));
   page.on("console", msg => { if (msg.type() === "error") errors.push("console: " + msg.text()); });
   try {
-    await page.goto("https://furqansarwar.github.io/pdfs-website/edit-pdf.html", { waitUntil: "domcontentloaded", timeout: 60000 });
+    await page.goto((process.env.BASE_URL || "https://furqansarwar.github.io/pdfs-website/") + "edit-pdf.html", { waitUntil: "domcontentloaded", timeout: 60000 });
     await page.locator("#emptyOpen").waitFor({ timeout: 30000 });
     const [chooser] = await Promise.all([
       page.waitForEvent("filechooser"),
